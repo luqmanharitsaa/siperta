@@ -33,7 +33,8 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            // Surat izin dilayani lewat rute terproteksi /surat-izin/{peminjaman}, bukan URL bertanda tangan.
+            'serve' => false,
             'throw' => false,
             'report' => false,
         ],

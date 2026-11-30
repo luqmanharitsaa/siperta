@@ -135,7 +135,7 @@
 
                 <div class="rounded-xl bg-slate-50 p-4">
                     <p class="flex items-center gap-2 text-xs font-semibold"><x-icon name="info" class="size-4 text-slate-500" /> Catatan penggunaan</p>
-                    <p class="mt-2 text-xs leading-5 text-slate-500">Ajukan minimal H-3 kerja sebelum kegiatan dengan melampirkan surat izin (PDF, maks. 2 MB). Jaga kebersihan dan kembalikan kunci ke bagian laboratorium setelah selesai.</p>
+                    <p class="mt-2 text-xs leading-5 text-slate-500">Ajukan minimal H-3 kerja sebelum kegiatan. Untuk acara di luar kelas, lampirkan surat izin (PDF, maks. 2 MB); keperluan kelas tidak memerlukan surat. Jaga kebersihan dan kembalikan kunci ke bagian laboratorium setelah selesai.</p>
                 </div>
 
                 @if ($statusSlot === 'Perbaikan')

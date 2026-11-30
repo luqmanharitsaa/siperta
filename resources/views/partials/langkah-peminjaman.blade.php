@@ -2,7 +2,7 @@
 @php
     $langkah = [
         ['judul' => 'Pilih Fasilitas', 'isi' => 'Cari dan pilih ruangan atau peralatan yang dibutuhkan sesuai dengan kebutuhan akademik Anda.'],
-        ['judul' => 'Unggah Surat Izin', 'isi' => 'Unggah surat izin atau proposal kegiatan (PDF, maks. 2 MB) untuk memenuhi persyaratan administratif.'],
+        ['judul' => 'Isi Kategori & Surat Izin', 'isi' => 'Pilih kategori kegiatan. Khusus peminjaman ruangan untuk acara di luar kelas, unggah surat izin atau proposal (PDF, maks. 2 MB).'],
         ['judul' => 'Tunggu Approval & Ambil Kunci/Alat', 'isi' => 'Tunggu konfirmasi dari admin, lalu ambil kunci ruangan atau peralatan di bagian laboratorium.'],
     ];
 @endphp

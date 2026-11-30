@@ -10,7 +10,7 @@
 
     $urlRuangan = Route::has('katalog.ruangan') ? route('katalog.ruangan') : '#status-fasilitas';
     $urlAlat = Route::has('katalog.alat') ? route('katalog.alat') : '#status-fasilitas';
-    $urlStatus = Route::has('peminjaman.index') ? route('peminjaman.index') : null;
+    $urlStatus = Route::has('riwayat.index') ? route('riwayat.index') : null;
 
     $badgeTone = [
         'emerald' => 'bg-emerald-100 text-emerald-700',

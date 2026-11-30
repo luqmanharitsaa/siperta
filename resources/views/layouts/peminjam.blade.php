@@ -16,7 +16,7 @@
         'beranda' => ['label' => 'Beranda', 'href' => route('dashboard')],
         'ruangan' => ['label' => 'Daftar Ruangan', 'href' => $link('katalog.ruangan', route('dashboard').'#status-fasilitas')],
         'alat' => ['label' => 'Daftar Alat', 'href' => $link('katalog.alat', route('dashboard').'#status-fasilitas')],
-        'status' => ['label' => 'Status Peminjaman', 'href' => $link('peminjaman.index', route('dashboard').'#ringkasan')],
+        'status' => ['label' => 'Status Peminjaman', 'href' => $link('riwayat.index', route('dashboard').'#ringkasan')],
         'panduan' => ['label' => 'Tata Cara', 'href' => route('panduan')],
     ];
 

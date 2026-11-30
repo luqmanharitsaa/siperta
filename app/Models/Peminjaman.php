@@ -4,7 +4,12 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
+use App\Policies\PeminjamanPolicy;
+use Database\Factories\PeminjamanFactory;
+use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -16,15 +21,30 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable([
     'jenis', 'alat_id', 'ruangan_id', 'jumlah_pinjam',
     'tanggal_pinjam', 'tanggal_kembali', 'jam_mulai', 'jam_selesai',
-    'keperluan', 'surat_izin_path',
+    'keperluan', 'kategori_kegiatan', 'surat_izin_path',
 ])]
+#[UseFactory(PeminjamanFactory::class)]
+#[UsePolicy(PeminjamanPolicy::class)]
 class Peminjaman extends Model
 {
+    /** @use HasFactory<PeminjamanFactory> */
+    use HasFactory;
+
     public const JENIS_ALAT = 'alat';
 
     public const JENIS_RUANGAN = 'ruangan';
 
     public const JENIS = [self::JENIS_ALAT, self::JENIS_RUANGAN];
+
+    public const KATEGORI_KELAS = 'kelas';
+
+    public const KATEGORI_ACARA_LAIN = 'acara_lain';
+
+    /** Nilai kategori_kegiatan => label tampilan. */
+    public const KATEGORI_KEGIATAN = [
+        self::KATEGORI_KELAS => 'Keperluan Kelas / Perkuliahan',
+        self::KATEGORI_ACARA_LAIN => 'Acara Lain / Kegiatan di Luar Kelas',
+    ];
 
     public const STATUS_MENUNGGU = 'Menunggu Verifikasi';
 
@@ -124,6 +144,60 @@ class Peminjaman extends Model
             ->whereDate('tanggal_pinjam', $tanggal)
             ->where('jam_mulai', '<', $jamSelesai)
             ->where('jam_selesai', '>', $jamMulai);
+    }
+
+    public function isAlat(): bool
+    {
+        return $this->jenis === self::JENIS_ALAT;
+    }
+
+    /**
+     * Aturan surat izin FT UNJ: hanya peminjaman RUANGAN untuk ACARA LAIN (di luar kelas)
+     * yang wajib melampirkan surat izin PDF. Alat dan keperluan kelas tidak memerlukan surat.
+     */
+    public static function wajibSuratIzin(?string $jenis, ?string $kategori): bool
+    {
+        return $jenis === self::JENIS_RUANGAN && $kategori === self::KATEGORI_ACARA_LAIN;
+    }
+
+    public function perluSuratIzin(): bool
+    {
+        return self::wajibSuratIzin($this->jenis, $this->kategori_kegiatan);
+    }
+
+    public function labelKategori(): string
+    {
+        return self::KATEGORI_KEGIATAN[$this->kategori_kegiatan] ?? 'Belum dikategorikan';
+    }
+
+    /** Nama fasilitas untuk tampilan. Muat relasi alat/ruangan lebih dulu untuk menghindari N+1. */
+    public function namaFasilitas(): string
+    {
+        return $this->isAlat()
+            ? ($this->alat?->nama_alat ?? 'Alat dihapus').' × '.$this->jumlah_pinjam
+            : ($this->ruangan?->nama_ruang ?? 'Ruangan dihapus');
+    }
+
+    public function lokasiFasilitas(): string
+    {
+        return $this->isAlat()
+            ? ($this->alat?->kategori ?? '-')
+            : ($this->ruangan ? "{$this->ruangan->gedung} · Lantai {$this->ruangan->lantai}" : '-');
+    }
+
+    /** Contoh: "12 Okt 2026, 08:00–10:00 WIB" atau "12 Okt – 15 Okt 2026" untuk alat. */
+    public function labelJadwal(string $format = 'd M Y'): string
+    {
+        if ($this->isAlat()) {
+            $kembali = $this->tanggal_kembali && ! $this->tanggal_kembali->isSameDay($this->tanggal_pinjam)
+                ? ' – '.$this->tanggal_kembali->translatedFormat($format)
+                : '';
+
+            return $this->tanggal_pinjam->translatedFormat($format).$kembali;
+        }
+
+        return $this->tanggal_pinjam->translatedFormat($format).', '
+            .substr((string) $this->jam_mulai, 0, 5).'–'.substr((string) $this->jam_selesai, 0, 5).' WIB';
     }
 
     /** Ubah "08:00" / "08:00:00" menjadi "08:00:00" agar perbandingan konsisten di semua database. */

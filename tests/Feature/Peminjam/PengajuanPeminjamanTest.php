@@ -27,6 +27,7 @@ class PengajuanPeminjamanTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Storage::fake('local');
         Storage::fake('public');
 
         $this->peminjam = User::factory()->create();
@@ -45,7 +46,7 @@ class PengajuanPeminjamanTest extends TestCase
         return array_merge([
             'jenis' => 'alat', 'alat_id' => $this->osiloskop->id, 'jumlah_pinjam' => '2',
             'tanggal_pinjam' => $this->besok, 'tanggal_kembali' => today()->addDays(3)->toDateString(),
-            'keperluan' => 'Praktikum Elektronika Dasar', 'surat_izin' => $this->pdf(),
+            'kategori_kegiatan' => 'kelas', 'keperluan' => 'Praktikum Elektronika Dasar',
         ], $o);
     }
 
@@ -54,7 +55,8 @@ class PengajuanPeminjamanTest extends TestCase
         return array_merge([
             'jenis' => 'ruangan', 'ruangan_id' => $this->lab->id, 'tanggal_pinjam' => $this->besok,
             'jam_mulai' => '08:00', 'jam_selesai' => '10:00',
-            'keperluan' => 'Workshop Pemrograman Web', 'surat_izin' => $this->pdf(),
+            // Default ruangan + acara_lain (wajib surat) agar jalur upload tetap teruji.
+            'kategori_kegiatan' => 'acara_lain', 'keperluan' => 'Workshop Pemrograman Web', 'surat_izin' => $this->pdf(),
         ], $o);
     }
 
@@ -121,8 +123,8 @@ class PengajuanPeminjamanTest extends TestCase
         $this->assertNull($p->ruangan_id);
         $this->assertNull($p->jam_mulai);
         $this->assertMatchesRegularExpression('/^SPR-'.now()->format('Ymd').'-[A-Z2-9]{4}$/', $p->kode_booking);
-        $this->assertStringStartsWith('surat_izin/', $p->surat_izin_path);
-        Storage::disk('public')->assertExists($p->surat_izin_path);
+        $this->assertSame('kelas', $p->kategori_kegiatan);
+        $this->assertNull($p->surat_izin_path); // alat tidak memerlukan surat
     }
 
     public function test_alat_quantity_must_be_between_1_and_stock(): void
@@ -169,26 +171,26 @@ class PengajuanPeminjamanTest extends TestCase
 
     public function test_surat_izin_must_be_pdf_max_2mb(): void
     {
-        $this->kirim($this->alatPayload(['surat_izin' => null]))
-            ->assertSessionHasErrors(['surat_izin' => 'Surat izin (PDF) wajib diunggah.']);
+        $this->kirim($this->ruanganPayload(['surat_izin' => null]))
+            ->assertSessionHasErrors(['surat_izin' => 'Surat izin (PDF) wajib diunggah untuk peminjaman ruangan kegiatan di luar kelas.']);
 
-        $this->kirim($this->alatPayload(['surat_izin' => UploadedFile::fake()->create('surat.docx', 100, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')]))
+        $this->kirim($this->ruanganPayload(['surat_izin' => UploadedFile::fake()->create('surat.docx', 100, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')]))
             ->assertSessionHasErrors(['surat_izin' => 'Surat izin harus berupa file PDF.']);
 
-        $this->kirim($this->alatPayload(['surat_izin' => UploadedFile::fake()->image('surat.jpg')]))
+        $this->kirim($this->ruanganPayload(['surat_izin' => UploadedFile::fake()->image('surat.jpg')]))
             ->assertSessionHasErrors('surat_izin');
 
         // Isi bukan PDF walau namanya .pdf
-        $this->kirim($this->alatPayload(['surat_izin' => UploadedFile::fake()->create('palsu.pdf', 50, 'image/png')]))
+        $this->kirim($this->ruanganPayload(['surat_izin' => UploadedFile::fake()->create('palsu.pdf', 50, 'image/png')]))
             ->assertSessionHasErrors(['surat_izin' => 'Surat izin harus berupa file PDF.']);
 
-        $this->kirim($this->alatPayload(['surat_izin' => $this->pdf(2049)]))
+        $this->kirim($this->ruanganPayload(['surat_izin' => $this->pdf(2049)]))
             ->assertSessionHasErrors(['surat_izin' => 'Ukuran surat izin maksimal 2 MB (2048 KB).']);
 
-        $this->kirim($this->alatPayload(['surat_izin' => $this->pdf(2048)]))->assertSessionHasNoErrors();
+        $this->kirim($this->ruanganPayload(['surat_izin' => $this->pdf(2048)]))->assertSessionHasNoErrors();
 
         $this->assertSame(1, Peminjaman::count());
-        $this->assertCount(1, Storage::disk('public')->allFiles('surat_izin'));
+        $this->assertCount(1, Storage::disk('local')->allFiles('surat_izin'));
     }
 
     // ---------- UC-05 Ruangan ----------
@@ -232,7 +234,7 @@ class PengajuanPeminjamanTest extends TestCase
             ->assertSessionHas('saran_ruangan', fn ($saran) => collect($saran)->pluck('id')->all() === [$lain->id]);
 
         $this->assertSame(2, Peminjaman::count()); // tidak ada pengajuan baru
-        $this->assertCount(0, Storage::disk('public')->allFiles('surat_izin')); // file tidak tersimpan
+        $this->assertCount(0, Storage::disk('local')->allFiles('surat_izin')); // file tidak tersimpan
 
         // Saran tampil di form setelah redirect.
         $this->actingAs($this->peminjam)->get('/peminjaman/create?jenis=ruangan')

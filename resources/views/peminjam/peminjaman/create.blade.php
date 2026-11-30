@@ -6,6 +6,7 @@
 
 @php
     use App\Http\Requests\Peminjam\PeminjamanRequest;
+    use App\Models\Peminjaman;
     use App\Models\Ruangan;
 
     $user = auth()->user();
@@ -18,6 +19,8 @@
     $saran = session('saran_ruangan', []);
     $tab = 'flex flex-1 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition';
     $batalUrl = $isAlat ? route('katalog.alat') : route('katalog.ruangan');
+    $kategoriLama = old('kategori_kegiatan');
+    $suratTampil = Peminjaman::wajibSuratIzin($jenis, $kategoriLama);
 @endphp
 
 @section('content')
@@ -42,7 +45,7 @@
                 @if ($errors->any())
                     <div class="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
                         <x-icon name="circle-alert" class="mt-0.5 size-4 shrink-0" />
-                        <span>Pengajuan belum terkirim. Periksa {{ $errors->count() }} isian yang ditandai merah, lalu pilih ulang file surat izin.</span>
+                        <span>Pengajuan belum terkirim. Periksa {{ $errors->count() }} isian yang ditandai merah.{{ $suratTampil ? ' Pilih ulang file surat izin sebelum mengirim.' : '' }}</span>
                     </div>
                 @endif
 
@@ -172,34 +175,54 @@
                     @endif
                 @endif
 
+                {{-- Kategori kegiatan: menentukan apakah surat izin wajib (hanya ruangan + acara lain) --}}
+                <div>
+                    <label for="kategori_kegiatan" class="{{ $label }}">Jenis / Kategori Kegiatan <span class="text-red-500">*</span></label>
+                    <select id="kategori_kegiatan" name="kategori_kegiatan" required data-kategori-kegiatan class="{{ $cls('kategori_kegiatan') }}">
+                        <option value="" disabled @selected(! $kategoriLama)>Pilih kategori kegiatan</option>
+                        @foreach (Peminjaman::KATEGORI_KEGIATAN as $value => $text)
+                            <option value="{{ $value }}" @selected($kategoriLama === $value)>{{ $text }}</option>
+                        @endforeach
+                    </select>
+                    <p class="mt-1.5 text-xs text-slate-500">
+                        {{ $isAlat
+                            ? 'Peminjaman alat tidak memerlukan surat izin.'
+                            : 'Surat izin PDF hanya diperlukan untuk acara atau kegiatan di luar kelas.' }}
+                    </p>
+                    @error('kategori_kegiatan') <p class="mt-1.5 text-xs text-red-600">{{ $message }}</p> @enderror
+                </div>
+
                 <div>
                     <label for="keperluan" class="{{ $label }}">Nama Kegiatan / Keperluan <span class="text-red-500">*</span></label>
                     <textarea id="keperluan" name="keperluan" rows="3" required maxlength="2000"
-                              placeholder="Contoh: Workshop Pemrograman Web UKM Komputer"
+                              placeholder="{{ $isAlat ? 'Contoh: Praktikum Elektronika Dasar kelas PTIK 2024' : 'Contoh: Workshop Pemrograman Web UKM Komputer' }}"
                               @class(['block w-full rounded-lg border bg-white px-4 py-3 text-sm outline-none transition placeholder:text-slate-400 focus:ring-4', $bad => $errors->has('keperluan'), $ok => ! $errors->has('keperluan')])>{{ old('keperluan') }}</textarea>
                     @error('keperluan') <p class="mt-1.5 text-xs text-red-600">{{ $message }}</p> @enderror
                 </div>
 
-                {{-- Surat izin --}}
-                <div>
-                    <p class="{{ $label }}">Surat Izin atau Proposal Kegiatan (PDF) <span class="text-red-500">*</span></p>
-                    <label for="surat_izin" data-dropzone
-                           @class([
-                               'flex cursor-pointer flex-col items-center rounded-xl border-2 border-dashed px-6 py-6 text-center transition hover:bg-slate-100',
-                               'border-red-300 bg-red-50/50' => $errors->has('surat_izin'),
-                               'border-slate-300 bg-slate-50' => ! $errors->has('surat_izin'),
-                           ])>
-                        <x-icon name="upload-cloud" class="size-6 text-slate-700" />
-                        <span class="mt-2 text-sm font-medium" data-dropzone-label>Klik atau seret file PDF ke sini (Maksimal 2MB)</span>
-                        <span class="mt-1 text-xs text-slate-500">File surat harus bertanda tangan Pembina/Kajur</span>
-                        <input id="surat_izin" name="surat_izin" type="file" required accept="application/pdf,.pdf"
-                               data-max-kb="{{ PeminjamanRequest::SURAT_MAX_KB }}" class="sr-only">
-                    </label>
-                    <p class="mt-1.5 hidden text-xs text-red-600" data-dropzone-error></p>
-                    @error('surat_izin') <p class="mt-1.5 text-xs text-red-600">{{ $message }}</p> @enderror
-                </div>
+                {{-- Surat izin: tidak dirender sama sekali di tab Alat. Di tab Ruangan hanya tampil untuk "Acara Lain".
+                     Saat disembunyikan, input di-disable agar file tidak ikut terkirim. Server tetap menerapkan aturan yang sama. --}}
+                @unless ($isAlat)
+                    <div data-surat-wrapper @class(['hidden' => ! $suratTampil])>
+                        <p class="{{ $label }}">Surat Izin atau Proposal Kegiatan (PDF) <span class="text-red-500">*</span></p>
+                        <label for="surat_izin" data-dropzone
+                               @class([
+                                   'flex cursor-pointer flex-col items-center rounded-xl border-2 border-dashed px-6 py-6 text-center transition hover:bg-slate-100',
+                                   'border-red-300 bg-red-50/50' => $errors->has('surat_izin'),
+                                   'border-slate-300 bg-slate-50' => ! $errors->has('surat_izin'),
+                               ])>
+                            <x-icon name="upload-cloud" class="size-6 text-slate-700" />
+                            <span class="mt-2 text-sm font-medium" data-dropzone-label>Klik atau seret file PDF ke sini (Maksimal 2MB)</span>
+                            <span class="mt-1 text-xs text-slate-500">Wajib untuk kegiatan di luar kelas. File surat harus bertanda tangan Pembina/Kajur</span>
+                            <input id="surat_izin" name="surat_izin" type="file" accept="application/pdf,.pdf"
+                                   data-max-kb="{{ PeminjamanRequest::SURAT_MAX_KB }}" class="sr-only"
+                                   @required($suratTampil) @disabled(! $suratTampil)>
+                        </label>
+                        <p class="mt-1.5 hidden text-xs text-red-600" data-dropzone-error></p>
+                        @error('surat_izin') <p class="mt-1.5 text-xs text-red-600">{{ $message }}</p> @enderror
+                    </div>
+                @endunless
             </div>
-
             {{-- Footer --}}
             <div class="flex flex-wrap justify-end gap-3 border-t border-slate-200 px-6 py-4">
                 <a href="{{ $batalUrl }}" class="rounded-lg border border-slate-200 px-5 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">Batal</a>

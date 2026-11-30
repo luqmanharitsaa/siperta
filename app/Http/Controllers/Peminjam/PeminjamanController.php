@@ -48,13 +48,17 @@ class PeminjamanController extends Controller
         $path = null;
 
         try {
-            $peminjaman = DB::transaction(function () use ($data, $request, $user, &$path) {
+            $peminjaman = DB::transaction(function () use ($data, $user, &$path) {
                 $data['jenis'] === Peminjaman::JENIS_ALAT
                     ? $this->kunciDanCekAlat($data)
                     : $this->kunciDanCekRuangan($data);
 
-                // File baru disimpan setelah semua pengecekan lolos.
-                $path = $request->file('surat_izin')->store('surat_izin', 'public');
+                // Surat hanya disimpan untuk ruangan + acara_lain (aturan di Peminjaman::wajibSuratIzin).
+                // Kasus lain: file yang terlanjur terkirim diabaikan dan surat_izin_path = null.
+                // File baru disimpan setelah semua pengecekan lolos, ke disk privat storage/app/private.
+                if (Peminjaman::wajibSuratIzin($data['jenis'], $data['kategori_kegiatan']) && isset($data['surat_izin'])) {
+                    $path = $data['surat_izin']->store('surat_izin', 'local');
+                }
 
                 $peminjaman = new Peminjaman([
                     'jenis' => $data['jenis'],
@@ -66,6 +70,7 @@ class PeminjamanController extends Controller
                     'jam_mulai' => isset($data['jam_mulai']) ? Peminjaman::normalisasiJam($data['jam_mulai']) : null,
                     'jam_selesai' => isset($data['jam_selesai']) ? Peminjaman::normalisasiJam($data['jam_selesai']) : null,
                     'keperluan' => $data['keperluan'],
+                    'kategori_kegiatan' => $data['kategori_kegiatan'],
                     'surat_izin_path' => $path,
                 ]);
                 $peminjaman->user_id = $user->id;
@@ -78,7 +83,7 @@ class PeminjamanController extends Controller
         } catch (Throwable $e) {
             // Transaksi batal: jangan tinggalkan file yatim di storage.
             if ($path) {
-                Storage::disk('public')->delete($path);
+                Storage::disk('local')->delete($path);
             }
 
             throw $e;

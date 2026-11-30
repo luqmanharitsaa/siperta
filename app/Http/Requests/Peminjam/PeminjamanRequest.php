@@ -24,6 +24,11 @@ class PeminjamanRequest extends FormRequest
         return $this->user()?->isPeminjam() ?? false;
     }
 
+    public function wajibSurat(): bool
+    {
+        return Peminjaman::wajibSuratIzin($this->input('jenis'), $this->input('kategori_kegiatan'));
+    }
+
     protected function prepareForValidation(): void
     {
         $this->merge([
@@ -43,8 +48,14 @@ class PeminjamanRequest extends FormRequest
         return [
             'jenis' => ['required', Rule::in(Peminjaman::JENIS)],
             'tanggal_pinjam' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
+            'kategori_kegiatan' => ['required', 'string', Rule::in(array_keys(Peminjaman::KATEGORI_KEGIATAN))],
             'keperluan' => ['required', 'string', 'min:5', 'max:2000'],
-            'surat_izin' => ['required', 'file', 'mimes:pdf', 'extensions:pdf', 'max:'.self::SURAT_MAX_KB],
+            // Surat izin hanya wajib untuk ruangan + acara_lain. Selain itu field dibuang dari
+            // data tervalidasi, sehingga file yang terlanjur dikirim tidak pernah disimpan.
+            'surat_izin' => [
+                Rule::excludeIf(fn () => ! $this->wajibSurat()),
+                'required', 'file', 'mimes:pdf', 'extensions:pdf', 'max:'.self::SURAT_MAX_KB,
+            ],
 
             // UC-04 Alat
             'alat_id' => $alat('required', 'integer', 'exists:alats,id'),
@@ -102,10 +113,12 @@ class PeminjamanRequest extends FormRequest
             'tanggal_pinjam.required' => 'Tanggal pinjam wajib diisi.',
             'tanggal_pinjam.date_format' => 'Format tanggal pinjam tidak valid.',
             'tanggal_pinjam.after_or_equal' => 'Tanggal pinjam tidak boleh sebelum hari ini.',
+            'kategori_kegiatan.required' => 'Pilih jenis / kategori kegiatan.',
+            'kategori_kegiatan.in' => 'Kategori kegiatan hanya boleh Keperluan Kelas atau Acara Lain.',
             'keperluan.required' => 'Keperluan / nama kegiatan wajib diisi.',
             'keperluan.min' => 'Keperluan minimal 5 karakter.',
             'keperluan.max' => 'Keperluan maksimal 2.000 karakter.',
-            'surat_izin.required' => 'Surat izin (PDF) wajib diunggah.',
+            'surat_izin.required' => 'Surat izin (PDF) wajib diunggah untuk peminjaman ruangan kegiatan di luar kelas.',
             'surat_izin.file' => 'Surat izin gagal diunggah. Coba pilih ulang file-nya.',
             'surat_izin.uploaded' => 'Surat izin gagal diunggah. Pastikan ukurannya tidak lebih dari 2 MB.',
             'surat_izin.mimes' => 'Surat izin harus berupa file PDF.',

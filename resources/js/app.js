@@ -125,3 +125,22 @@ document.querySelectorAll('[data-dropzone]').forEach((zone) => {
         check();
     });
 });
+// Kategori kegiatan (tab Ruangan): kotak surat izin hanya tampil & wajib untuk "acara_lain".
+// Saat disembunyikan, input file di-disable dan dikosongkan agar tidak ikut terkirim.
+const kategoriSelect = document.querySelector('[data-kategori-kegiatan]');
+const suratWrapper = document.querySelector('[data-surat-wrapper]');
+if (kategoriSelect && suratWrapper) {
+    const suratInput = suratWrapper.querySelector('input[type="file"]');
+    const syncSurat = () => {
+        const wajib = kategoriSelect.value === 'acara_lain';
+        suratWrapper.classList.toggle('hidden', !wajib);
+        suratInput.disabled = !wajib;
+        suratInput.required = wajib;
+        if (!wajib && suratInput.value) {
+            suratInput.value = '';
+            suratInput.dispatchEvent(new Event('change'));
+        }
+    };
+    kategoriSelect.addEventListener('change', syncSurat);
+    syncSurat();
+}

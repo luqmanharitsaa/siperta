@@ -11,7 +11,7 @@
     use App\Models\Ruangan;
     use Illuminate\Support\Facades\Route;
 
-    $jadwalUrl = Route::has('admin.jadwal.index') ? route('admin.jadwal.index') : null;
+    $jadwalUrl = Route::has('admin.kalender.index') ? route('admin.kalender.index') : null;
 
     $statusPill = [
         Ruangan::STATUS_TERSEDIA => 'bg-emerald-50 text-emerald-700',

@@ -2,13 +2,18 @@
 
 use App\Http\Controllers\Admin\AlatController;
 use App\Http\Controllers\Admin\FasilitasController;
+use App\Http\Controllers\Admin\KalenderController;
+use App\Http\Controllers\Admin\PengembalianController;
 use App\Http\Controllers\Admin\RuanganController;
 use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\Admin\VerifikasiController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Peminjam\DashboardController;
 use App\Http\Controllers\Peminjam\KatalogAlatController;
 use App\Http\Controllers\Peminjam\KatalogRuanganController;
 use App\Http\Controllers\Peminjam\PeminjamanController;
+use App\Http\Controllers\Peminjam\RiwayatController;
+use App\Http\Controllers\SuratIzinController;
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
 
@@ -21,6 +26,9 @@ Route::middleware('guest')->group(function () {
 
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
+
+    // Surat izin dari disk privat: pemilik transaksi atau admin (PeminjamanPolicy::lihatSurat).
+    Route::get('/surat-izin/{peminjaman}', SuratIzinController::class)->name('surat-izin.show');
 
     Route::middleware('role:'.User::ROLE_PEMINJAM)->group(function () {
         Route::get('/dashboard', DashboardController::class)->name('dashboard');
@@ -36,6 +44,10 @@ Route::middleware('auth')->group(function () {
         Route::post('/peminjaman', [PeminjamanController::class, 'store'])
             ->middleware('throttle:10,1')
             ->name('peminjaman.store');
+
+        // UC-06 Status & riwayat + e-tiket PDF
+        Route::get('/riwayat', [RiwayatController::class, 'index'])->name('riwayat.index');
+        Route::get('/riwayat/{peminjaman}/etiket', [RiwayatController::class, 'etiket'])->name('riwayat.etiket');
     });
 
     Route::middleware('role:'.User::ROLE_ADMIN)
@@ -52,6 +64,21 @@ Route::middleware('auth')->group(function () {
             Route::resource('alat', AlatController::class)
                 ->except(['index', 'show'])
                 ->parameters(['alat' => 'alat']);
+
+            // UC-07 Verifikasi peminjaman
+            Route::get('/verifikasi', [VerifikasiController::class, 'index'])->name('verifikasi.index');
+            Route::get('/verifikasi/{peminjaman}', [VerifikasiController::class, 'show'])->name('verifikasi.show');
+            Route::post('/verifikasi/{peminjaman}/setujui', [VerifikasiController::class, 'setujui'])->name('verifikasi.setujui');
+            Route::post('/verifikasi/{peminjaman}/tolak', [VerifikasiController::class, 'tolak'])->name('verifikasi.tolak');
+            Route::post('/verifikasi/{peminjaman}/serahkan', [VerifikasiController::class, 'serahkan'])->name('verifikasi.serahkan');
+
+            // UC-08 Pengembalian alat
+            Route::get('/pengembalian', [PengembalianController::class, 'index'])->name('pengembalian.index');
+            Route::get('/pengembalian/{peminjaman}', [PengembalianController::class, 'create'])->name('pengembalian.create');
+            Route::post('/pengembalian/{peminjaman}', [PengembalianController::class, 'store'])->name('pengembalian.store');
+
+            // Jadwal & kalender penggunaan
+            Route::get('/kalender', [KalenderController::class, 'index'])->name('kalender.index');
 
             // UC-12 Kelola Pengguna & Hak Akses
             Route::resource('users', UserController::class)->except('show');

@@ -2,7 +2,7 @@
     Layout Admin Portal. Acuan Figma: Admin Portal - FT UNJ (2003:8961 / 2003:9290).
     Section yang tersedia:
       - title       : judul tab browser
-      - nav         : key menu aktif (overview|verifikasi|fasilitas|jadwal|laporan|pengguna)
+      - nav         : key menu aktif (overview|verifikasi|pengembalian|fasilitas|jadwal|laporan|pengguna)
       - breadcrumb  : teks breadcrumb setelah "Admin Portal"
       - content     : isi halaman
 --}}
@@ -14,12 +14,14 @@
     $active = trim($__env->yieldContent('nav'));
     $link = fn (string $route) => Route::has($route) ? route($route) : null;
     $menungguCount = Peminjaman::where('status', Peminjaman::STATUS_MENUNGGU)->count();
+    $dipinjamCount = Peminjaman::where('jenis', Peminjaman::JENIS_ALAT)->where('status', Peminjaman::STATUS_DIPINJAM)->count();
 
     $menus = [
         'overview' => ['label' => 'Overview / Stat Dashboard', 'icon' => 'layout-grid', 'href' => route('admin.dashboard')],
-        'verifikasi' => ['label' => 'Verifikasi Peminjaman', 'icon' => 'clipboard-check', 'href' => $link('admin.peminjaman.index'), 'badge' => $menungguCount],
+        'verifikasi' => ['label' => 'Verifikasi Peminjaman', 'icon' => 'clipboard-check', 'href' => $link('admin.verifikasi.index'), 'badge' => $menungguCount],
+        'pengembalian' => ['label' => 'Pengembalian Alat', 'icon' => 'package-check', 'href' => $link('admin.pengembalian.index'), 'badge' => $dipinjamCount, 'badgeTone' => 'slate'],
         'fasilitas' => ['label' => 'Manajemen Ruangan & Alat', 'icon' => 'building', 'href' => $link('admin.fasilitas.index')],
-        'jadwal' => ['label' => 'Jadwal & Kalender Penggunaan', 'icon' => 'calendar-days', 'href' => $link('admin.jadwal.index')],
+        'jadwal' => ['label' => 'Jadwal & Kalender Penggunaan', 'icon' => 'calendar-days', 'href' => $link('admin.kalender.index')],
         'laporan' => ['label' => 'Laporan & Rekapitulasi', 'icon' => 'file-chart', 'href' => $link('admin.laporan.index')],
         'pengguna' => ['label' => 'Kelola Pengguna', 'icon' => 'users', 'href' => route('admin.users.index')],
     ];
@@ -69,7 +71,8 @@
                         <span @class([
                             'rounded-md px-1.5 py-0.5 text-[11px] font-semibold',
                             'bg-white/20 text-white' => $isActive,
-                            'bg-amber-50 text-amber-600' => ! $isActive,
+                            'bg-amber-50 text-amber-600' => ! $isActive && ($menu['badgeTone'] ?? 'amber') === 'amber',
+                            'bg-slate-100 text-slate-600' => ! $isActive && ($menu['badgeTone'] ?? 'amber') === 'slate',
                         ])>{{ $menu['badge'] }}</span>
                     @endif
                 </a>
@@ -158,7 +161,8 @@
         @if ($errors->any())
             <div class="mb-6 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
                 <x-icon name="circle-alert" class="mt-0.5 size-4 shrink-0" />
-                <span>Data belum tersimpan. Periksa kembali {{ $errors->count() }} isian yang ditandai merah.</span>
+                {{-- Error 'aksi' = penolakan aturan bisnis (stok habis, bentrok, dll.), tampilkan pesannya langsung. --}}
+                <span>{{ $errors->first('aksi') ?: 'Data belum tersimpan. Periksa kembali '.$errors->count().' isian yang ditandai merah.' }}</span>
             </div>
         @endif
 
