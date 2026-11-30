@@ -2,7 +2,7 @@
 inclusion: always
 ---
 
-# SIPERTA â€“ Aturan Arsitektur Wajib
+# SIPERTA – Aturan Arsitektur Wajib
 
 SIPERTA = Sistem Informasi Peminjaman Sarana dan Prasarana Laboratorium FT UNJ.
 

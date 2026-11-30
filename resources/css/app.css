@@ -7,7 +7,7 @@
     --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
 
-    /* Warna utama SIPERTA (sesuai desain Figma: #0088FF) */
+    /* Warna utama area peminjam & login (Figma: #0088FF) */
     --color-brand-50: #eff8ff;
     --color-brand-100: #dbefff;
     --color-brand-200: #b8dfff;
@@ -15,4 +15,11 @@
     --color-brand-600: #0077e0;
     --color-brand-700: #0066c2;
     --color-brand-800: #00539e;
+
+    /* Warna aksen Admin Portal (Figma: #2563EB) */
+    --color-admin-50: #eff6ff;
+    --color-admin-100: #dbeafe;
+    --color-admin-200: #bfdbfe;
+    --color-admin-600: #2563eb;
+    --color-admin-700: #1d4ed8;
 }
