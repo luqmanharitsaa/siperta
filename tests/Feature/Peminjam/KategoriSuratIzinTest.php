@@ -71,14 +71,15 @@ class KategoriSuratIzinTest extends TestCase
     public function test_a_ruangan_kelas_without_pdf_succeeds(): void
     {
         $this->kirim($this->ruangan('kelas'))
-            ->assertRedirect('/dashboard')
+            ->assertRedirect('/riwayat')
             ->assertSessionHasNoErrors();
 
         $p = Peminjaman::sole();
         $this->assertSame(Peminjaman::KATEGORI_KELAS, $p->kategori_kegiatan);
         $this->assertSame('Perkuliahan Basis Data kelas A', $p->keperluan);
         $this->assertNull($p->surat_izin_path);
-        $this->assertSame(Peminjaman::STATUS_MENUNGGU, $p->status);
+        $this->assertSame(Peminjaman::STATUS_DISETUJUI, $p->status); // ruang kelas: disetujui otomatis
+        $this->assertNull($p->verified_by);
     }
 
     public function test_ruangan_kelas_ignores_uploaded_file(): void
@@ -105,11 +106,12 @@ class KategoriSuratIzinTest extends TestCase
     public function test_c_ruangan_acara_lain_with_valid_pdf_succeeds(): void
     {
         $this->kirim($this->ruangan('acara_lain', ['surat_izin' => $this->pdf(2048)]))
-            ->assertRedirect('/dashboard')
+            ->assertRedirect('/riwayat')
             ->assertSessionHasNoErrors();
 
         $p = Peminjaman::sole();
         $this->assertSame(Peminjaman::KATEGORI_ACARA_LAIN, $p->kategori_kegiatan);
+        $this->assertSame(Peminjaman::STATUS_MENUNGGU, $p->status); // acara lain: tetap diverifikasi admin
         $this->assertStringStartsWith('surat_izin/', $p->surat_izin_path);
         Storage::disk('local')->assertExists($p->surat_izin_path);
     }
@@ -134,11 +136,13 @@ class KategoriSuratIzinTest extends TestCase
     public function test_d_alat_without_pdf_succeeds_for_both_categories(): void
     {
         foreach (['kelas', 'acara_lain'] as $kategori) {
-            $this->kirim($this->alat($kategori))->assertRedirect('/dashboard')->assertSessionHasNoErrors();
+            $this->kirim($this->alat($kategori))->assertRedirect('/riwayat')->assertSessionHasNoErrors();
         }
 
         $this->assertSame(['acara_lain', 'kelas'], Peminjaman::orderBy('kategori_kegiatan')->pluck('kategori_kegiatan')->all());
         $this->assertSame(0, Peminjaman::whereNotNull('surat_izin_path')->count());
+        $this->assertSame(2, Peminjaman::where('status', Peminjaman::STATUS_DISETUJUI)->whereNull('verified_by')->count());
+        $this->assertSame(2, $this->alat->fresh()->jumlah_stok); // 4 - 1 - 1
     }
 
     public function test_alat_ignores_uploaded_file_even_if_invalid(): void

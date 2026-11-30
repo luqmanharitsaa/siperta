@@ -165,6 +165,34 @@ class Peminjaman extends Model
         return self::wajibSuratIzin($this->jenis, $this->kategori_kegiatan);
     }
 
+    /**
+     * Persetujuan otomatis: alat (semua kategori) dan ruangan untuk keperluan kelas langsung
+     * Disetujui saat diajukan jika stok cukup / slot kosong. Hanya ruangan acara lain yang
+     * menunggu verifikasi admin (sama persis dengan aturan wajib surat izin).
+     */
+    public static function disetujuiOtomatis(?string $jenis, ?string $kategori): bool
+    {
+        return ! self::wajibSuratIzin($jenis, $kategori);
+    }
+
+    /** Sudah lolos persetujuan tanpa admin verifikator (verified_by null). */
+    public function isOtomatis(): bool
+    {
+        return $this->verified_by === null && in_array($this->status, [
+            self::STATUS_DISETUJUI, self::STATUS_DIPINJAM, self::STATUS_DIKEMBALIKAN, self::STATUS_BERMASALAH,
+        ], true);
+    }
+
+    /** Teks verifikator untuk tampilan, PDF, dan Excel. */
+    public function labelVerifikator(): string
+    {
+        return match (true) {
+            $this->verifikator !== null => $this->verifikator->nama,
+            $this->isOtomatis() => 'Disetujui Otomatis oleh Sistem',
+            default => '-',
+        };
+    }
+
     public function labelKategori(): string
     {
         return self::KATEGORI_KEGIATAN[$this->kategori_kegiatan] ?? 'Belum dikategorikan';

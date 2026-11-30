@@ -16,7 +16,7 @@ class AlatController extends Controller
     public function create(): View
     {
         return view('admin.alat.create', [
-            'alat' => new Alat(['kondisi' => Alat::KONDISI_BAIK, 'jumlah_stok' => 0]),
+            'alat' => new Alat(['jumlah_stok' => 0, 'stok_perlu_kalibrasi' => 0, 'stok_rusak' => 0]),
             'kategoris' => $this->kategoris(),
         ]);
     }
@@ -65,7 +65,7 @@ class AlatController extends Controller
             }
 
             if ($locked->peminjamans()->exists()) {
-                return "Alat {$locked->nama_alat} tidak dapat dihapus karena memiliki riwayat peminjaman. Ubah kondisinya menjadi Rusak atau stok menjadi 0 bila alat tidak lagi dipakai.";
+                return "Alat {$locked->nama_alat} tidak dapat dihapus karena memiliki riwayat peminjaman. Pindahkan unitnya ke Stok Rusak atau set stok menjadi 0 bila alat tidak lagi dipakai.";
             }
 
             $locked->delete();

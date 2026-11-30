@@ -73,7 +73,7 @@ class DashboardController extends Controller
             ]);
 
         $alats = Alat::query()
-            ->where('kondisi', '!=', Alat::KONDISI_RUSAK)
+            ->where(fn ($q) => $q->where('jumlah_stok', '>', 0)->orWhere('stok_rusak', '>', 0))
             ->orderByDesc('jumlah_stok')
             ->limit(2)
             ->get()

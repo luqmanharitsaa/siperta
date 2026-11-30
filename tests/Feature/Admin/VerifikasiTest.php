@@ -111,7 +111,7 @@ class VerifikasiTest extends TestCase
 
         $this->actingAs($this->admin)->from("/admin/verifikasi/{$p->id}")->post("/admin/verifikasi/{$p->id}/setujui")
             ->assertRedirect("/admin/verifikasi/{$p->id}")
-            ->assertSessionHasErrors(['aksi' => 'Stok Osiloskop Rigol tidak cukup: tersedia 3 unit, diajukan 4 unit.']);
+            ->assertSessionHasErrors(['aksi' => 'Stok baik Osiloskop Rigol tidak cukup: tersedia 3 unit, diajukan 4 unit.']);
 
         $this->assertSame(Peminjaman::STATUS_MENUNGGU, $p->fresh()->status);
         $this->assertNull($p->fresh()->verified_by);

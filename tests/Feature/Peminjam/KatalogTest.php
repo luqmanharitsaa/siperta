@@ -168,7 +168,8 @@ class KatalogTest extends TestCase
         $this->alat('Osiloskop Rigol', ['kategori' => 'Elektronika']);
         $this->alat('Kamera Canon', ['kategori' => 'Multimedia']);
         $this->alat('Function Generator', ['kategori' => 'Elektronika', 'jumlah_stok' => 0]);
-        $this->alat('Solder Rusak', ['kategori' => 'Elektronika', 'kondisi' => 'Rusak']);
+        $this->alat('Solder Rusak', ['kategori' => 'Elektronika', 'jumlah_stok' => 0, 'stok_rusak' => 5]);
+        $this->alat('Multimeter Campuran', ['kategori' => 'Elektronika', 'jumlah_stok' => 2, 'stok_rusak' => 3]);
 
         $this->actingAs($this->peminjam)->get('/alat?q=OSILOSKOP')
             ->assertOk()->assertSee('Osiloskop Rigol')->assertDontSee('Kamera Canon');
@@ -177,10 +178,10 @@ class KatalogTest extends TestCase
             ->assertOk()->assertSee('Kamera Canon')->assertDontSee('Osiloskop Rigol');
 
         $this->actingAs($this->peminjam)->get('/alat?ketersediaan=tersedia')
-            ->assertOk()->assertSee('Osiloskop Rigol')->assertDontSee('Function Generator')->assertDontSee('Solder Rusak');
+            ->assertOk()->assertSee('Osiloskop Rigol')->assertSee('Multimeter Campuran')->assertDontSee('Function Generator')->assertDontSee('Solder Rusak');
 
         $this->actingAs($this->peminjam)->get('/alat?ketersediaan=habis')
-            ->assertOk()->assertSee('Function Generator')->assertSee('Solder Rusak')->assertDontSee('Osiloskop Rigol');
+            ->assertOk()->assertSee('Function Generator')->assertSee('Solder Rusak')->assertDontSee('Osiloskop Rigol')->assertDontSee('Multimeter Campuran');
     }
 
     public function test_zero_stock_shows_badge_and_disables_borrow_button(): void

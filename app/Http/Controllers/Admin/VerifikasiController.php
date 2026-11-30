@@ -39,7 +39,7 @@ class VerifikasiController extends Controller
         $pattern = '%'.addcslashes($term, '\\%_').'%';
 
         $items = Peminjaman::query()
-            ->with(['user:id,nama,nim_nip,prodi_organisasi', 'alat:id,nama_alat,kategori', 'ruangan:id,nama_ruang,gedung,lantai'])
+            ->with(['user:id,nama,nim_nip,prodi_organisasi', 'alat:id,nama_alat,kategori', 'ruangan:id,nama_ruang,gedung,lantai', 'verifikator:id,nama'])
             ->when($status, fn ($q) => $q->where('status', self::FILTER_STATUS[$status]))
             ->when($jenis, fn ($q) => $q->where('jenis', $jenis))
             // whereLike(caseSensitive: false) = ILIKE di PostgreSQL.
@@ -73,6 +73,8 @@ class VerifikasiController extends Controller
                     ->whereDate('tanggal_pinjam', today())
                     ->distinct()->count('ruangan_id'),
                 'totalRuangan' => Ruangan::count(),
+                // Alat Disetujui (termasuk yang disetujui otomatis) yang menunggu diambil fisik.
+                'siapDiambil' => Peminjaman::where('jenis', Peminjaman::JENIS_ALAT)->where('status', Peminjaman::STATUS_DISETUJUI)->count(),
             ],
         ]);
     }
@@ -188,17 +190,14 @@ class VerifikasiController extends Controller
             throw ValidationException::withMessages(['aksi' => 'Tanggal kembali pengajuan ini sudah lewat. Tolak pengajuan dan minta peminjam mengajukan ulang.']);
         }
 
-        if ($alat->kondisi === Alat::KONDISI_RUSAK) {
-            throw ValidationException::withMessages(['aksi' => "Alat {$alat->nama_alat} berkondisi Rusak dan tidak dapat dipinjamkan."]);
-        }
-
         if ($alat->jumlah_stok < $p->jumlah_pinjam) {
             throw ValidationException::withMessages([
-                'aksi' => "Stok {$alat->nama_alat} tidak cukup: tersedia {$alat->jumlah_stok} unit, diajukan {$p->jumlah_pinjam} unit.",
+                'aksi' => "Stok baik {$alat->nama_alat} tidak cukup: tersedia {$alat->jumlah_stok} unit, diajukan {$p->jumlah_pinjam} unit.",
             ]);
         }
 
-        $alat->decrement('jumlah_stok', $p->jumlah_pinjam);
+        $alat->jumlah_stok -= $p->jumlah_pinjam; // baris sudah dikunci; save() juga menyinkronkan ringkasan kondisi
+        $alat->save();
     }
 
     private function setujuiRuangan(Peminjaman $p): void

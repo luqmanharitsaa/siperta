@@ -99,8 +99,10 @@
                     $editUrl = $isRuangan ? route('admin.ruangan.edit', $item->id) : route('admin.alat.edit', $item->id);
                     $deleteUrl = $isRuangan ? route('admin.ruangan.destroy', $item->id) : route('admin.alat.destroy', $item->id);
                     $habis = ! $isRuangan && (int) $item->jumlah === 0;
+                    $rincian = $isRuangan ? null : (new Alat(['jumlah_stok' => (int) $item->jumlah, 'stok_perlu_kalibrasi' => (int) $item->kalibrasi, 'stok_rusak' => (int) $item->rusak]));
                     $pill = $habis ? 'bg-red-50 text-red-600' : ($statusPill[$item->status] ?? 'bg-slate-100 text-slate-600');
-                    $pillLabel = $habis ? 'Stok Habis' : $item->status;
+                    $pillLabel = $habis ? 'Stok Baik Habis' : ($isRuangan ? $item->status : 'Tersedia');
+                    $pill = $habis ? $pill : ($isRuangan ? $pill : 'bg-emerald-50 text-emerald-700');
                 @endphp
                 <article class="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white">
                     {{-- Media --}}
@@ -143,7 +145,11 @@
                         <div class="mt-2 flex items-center justify-between gap-2">
                             <p class="flex items-center gap-2 text-xs text-slate-600">
                                 <x-icon :name="$isRuangan ? 'users' : 'package'" class="size-4 shrink-0 text-slate-500" />
-                                {{ $isRuangan ? "Kapasitas {$item->jumlah}" : "Stok: {$item->jumlah} Unit" }}
+                                @if ($isRuangan)
+                                    Kapasitas {{ $item->jumlah }}
+                                @else
+                                    <span><span class="font-semibold">{{ $rincian->totalUnit() }} unit</span> <span class="text-slate-500">· {{ $rincian->rincianStok() }}</span></span>
+                                @endif
                             </p>
                             <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap {{ $pill }}">
                                 <span class="size-1.5 rounded-full bg-current"></span>{{ $pillLabel }}

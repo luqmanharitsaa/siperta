@@ -9,6 +9,7 @@ use App\Models\Ruangan;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 /** Overview & Statistik Peminjaman (Figma 2003:8961 / 2003:9290). */
@@ -55,12 +56,13 @@ class DashboardController extends Controller
             ->distinct()
             ->count('ruangan_id');
 
-        // Unit alat di tangan peminjam + stok di rak = total unit yang dikelola.
+        // Total unit dikelola = di tangan peminjam + stok baik + perlu kalibrasi + rusak.
         $alatDipinjam = (int) Peminjaman::query()
             ->where('jenis', Peminjaman::JENIS_ALAT)
             ->where('status', Peminjaman::STATUS_DIPINJAM)
             ->sum('jumlah_pinjam');
-        $alatTersedia = (int) Alat::query()->where('kondisi', '!=', Alat::KONDISI_RUSAK)->sum('jumlah_stok');
+        $alatTersedia = (int) Alat::query()->sum('jumlah_stok');                       // stok baik di rak
+        $alatNonaktif = (int) Alat::query()->sum(DB::raw('stok_perlu_kalibrasi + stok_rusak'));
 
         $menunggu = Peminjaman::where('status', Peminjaman::STATUS_MENUNGGU)->count();
 
@@ -71,8 +73,8 @@ class DashboardController extends Controller
             'ruanganTotal' => $ruanganTotal,
             'ruanganPersen' => $ruanganTotal > 0 ? (int) round($ruanganTerpakai / $ruanganTotal * 100) : 0,
             'alatDipinjam' => $alatDipinjam,
-            'alatTotal' => $alatDipinjam + $alatTersedia,
-            'alatPersen' => ($alatDipinjam + $alatTersedia) > 0 ? (int) round($alatDipinjam / ($alatDipinjam + $alatTersedia) * 100) : 0,
+            'alatTotal' => $alatDipinjam + $alatTersedia + $alatNonaktif,
+            'alatPersen' => ($alatDipinjam + $alatTersedia + $alatNonaktif) > 0 ? (int) round($alatDipinjam / ($alatDipinjam + $alatTersedia + $alatNonaktif) * 100) : 0,
             'alatTersedia' => $alatTersedia,
             'menunggu' => $menunggu,
             'menungguHariIni' => Peminjaman::where('status', Peminjaman::STATUS_MENUNGGU)->whereDate('created_at', today())->count(),

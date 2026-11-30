@@ -72,24 +72,19 @@ class DatabaseSeeder extends Seeder
     {
         $alats = [
             ['nama_alat' => 'Osiloskop Digital Rigol DS1054Z', 'kategori' => 'Elektronika',
-                'spesifikasi' => '4 kanal, 50 MHz, 1 GSa/s', 'jumlah_stok' => 8,
-                'kondisi' => Alat::KONDISI_BAIK, 'status_kalibrasi' => 'Terkalibrasi (Jan 2026)'],
+                'spesifikasi' => '4 kanal, 50 MHz, 1 GSa/s', 'jumlah_stok' => 8, 'status_kalibrasi' => 'Terkalibrasi (Jan 2026)'],
             ['nama_alat' => 'Multimeter Digital Fluke 87V', 'kategori' => 'Elektronika',
-                'spesifikasi' => 'True-RMS, 1000 V, 10 A', 'jumlah_stok' => 15,
-                'kondisi' => Alat::KONDISI_BAIK, 'status_kalibrasi' => 'Terkalibrasi (Feb 2026)'],
+                // Campuran stok baik & rusak: tetap Tersedia karena masih ada stok baik.
+                'spesifikasi' => 'True-RMS, 1000 V, 10 A', 'jumlah_stok' => 12, 'stok_rusak' => 3, 'status_kalibrasi' => 'Terkalibrasi (Feb 2026)'],
             ['nama_alat' => 'Proyektor Epson EB-X51', 'kategori' => 'Multimedia',
-                'spesifikasi' => '3800 lumen, XGA, HDMI', 'jumlah_stok' => 5,
-                'kondisi' => Alat::KONDISI_BAIK, 'status_kalibrasi' => null],
+                'spesifikasi' => '3800 lumen, XGA, HDMI', 'jumlah_stok' => 5, 'status_kalibrasi' => null],
             ['nama_alat' => 'Kamera DSLR Canon EOS 90D', 'kategori' => 'Multimedia',
-                'spesifikasi' => '32.5 MP, lensa 18-135 mm', 'jumlah_stok' => 2,
-                'kondisi' => Alat::KONDISI_BAIK, 'status_kalibrasi' => null],
+                'spesifikasi' => '32.5 MP, lensa 18-135 mm', 'jumlah_stok' => 2, 'stok_rusak' => 1, 'status_kalibrasi' => null],
             ['nama_alat' => 'Jangka Sorong Digital Mitutoyo', 'kategori' => 'Alat Ukur Mekanik',
-                'spesifikasi' => 'Rentang 0-150 mm, resolusi 0.01 mm', 'jumlah_stok' => 10,
-                'kondisi' => Alat::KONDISI_PERLU_KALIBRASI, 'status_kalibrasi' => 'Jadwal kalibrasi Mar 2026'],
-            // Stok 0 untuk pengujian validasi stok habis.
+                'spesifikasi' => 'Rentang 0-150 mm, resolusi 0.01 mm', 'jumlah_stok' => 6, 'stok_perlu_kalibrasi' => 4, 'status_kalibrasi' => 'Jadwal kalibrasi Mar 2026'],
+            // Stok baik 0 (hanya unit rusak) untuk pengujian badge Habis / Tidak Tersedia.
             ['nama_alat' => 'Function Generator GW Instek AFG-2225', 'kategori' => 'Elektronika',
-                'spesifikasi' => '2 kanal, 25 MHz', 'jumlah_stok' => 0,
-                'kondisi' => Alat::KONDISI_RUSAK, 'status_kalibrasi' => 'Menunggu perbaikan'],
+                'spesifikasi' => '2 kanal, 25 MHz', 'jumlah_stok' => 0, 'stok_rusak' => 2, 'status_kalibrasi' => 'Menunggu perbaikan'],
         ];
 
         foreach ($alats as $alat) {

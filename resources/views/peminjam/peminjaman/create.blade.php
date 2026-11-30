@@ -85,7 +85,7 @@
                                 @php $bisa = $a->bisaDipinjam(); @endphp
                                 <option value="{{ $a->id }}" data-stok="{{ $a->jumlah_stok }}" @disabled(! $bisa)
                                         @selected((int) old('alat_id', $prefill['alat_id']) === $a->id)>
-                                    {{ $a->nama_alat }} — {{ $bisa ? "stok {$a->jumlah_stok} unit" : ($a->jumlah_stok <= 0 ? 'Habis' : 'Rusak') }}
+                                    {{ $a->nama_alat }} — {{ $bisa ? "stok baik {$a->jumlah_stok} unit" : 'Habis' }}
                                 </option>
                             @endforeach
                         </select>

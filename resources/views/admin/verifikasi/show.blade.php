@@ -41,6 +41,8 @@
                 <div class="{{ $row }}"><dt class="{{ $dt }}">Diajukan</dt><dd class="{{ $dd }}">{{ $p->created_at->translatedFormat('d F Y, H:i') }} WIB</dd></div>
                 @if ($p->verifikator)
                     <div class="{{ $row }}"><dt class="{{ $dt }}">Diverifikasi oleh</dt><dd class="{{ $dd }}">{{ $p->verifikator->nama }} · {{ $p->updated_at->translatedFormat('d F Y, H:i') }} WIB</dd></div>
+                @elseif ($p->isOtomatis())
+                    <div class="{{ $row }}"><dt class="{{ $dt }}">Diverifikasi oleh</dt><dd class="{{ $dd }}"><span class="inline-flex items-center gap-1.5 rounded-md bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700"><x-icon name="circle-check" class="size-3.5" /> Disetujui Otomatis oleh Sistem</span> <span class="ml-1 text-xs font-normal text-slate-500">· {{ $p->created_at->translatedFormat('d F Y, H:i') }} WIB</span></dd></div>
                 @endif
                 @if ($p->waktu_kembali_aktual)
                     <div class="{{ $row }}"><dt class="{{ $dt }}">Dikembalikan</dt><dd class="{{ $dd }}">{{ $p->waktu_kembali_aktual->translatedFormat('d F Y, H:i') }} WIB @if ($p->is_terlambat)<span class="ml-1 rounded bg-red-50 px-1.5 py-0.5 text-[11px] font-semibold text-red-600">Terlambat</span>@endif</dd></div>

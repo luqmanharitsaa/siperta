@@ -48,7 +48,13 @@
             <div class="flex flex-wrap gap-2">
                 <a href="{{ $q(['jenis' => null]) }}" @class([$tab, $on => ! $jenis, $off => $jenis])>Semua ({{ $perStatus->sum() }})</a>
                 <a href="{{ $q(['jenis' => 'ruangan']) }}" @class([$tab, $on => $jenis === 'ruangan', $off => $jenis !== 'ruangan'])>Peminjaman Ruangan</a>
-                <a href="{{ $q(['jenis' => 'alat']) }}" @class([$tab, $on => $jenis === 'alat', $off => $jenis !== 'alat'])>Peminjaman Alat</a>
+                <a href="{{ $q(['jenis' => 'alat']) }}" @class([$tab, $on => $jenis === 'alat' && $status !== 'disetujui', $off => ! ($jenis === 'alat' && $status !== 'disetujui')])>Peminjaman Alat</a>
+                @php $siap = $jenis === 'alat' && $status === 'disetujui'; @endphp
+                <a href="{{ route('admin.verifikasi.index', array_filter(['jenis' => 'alat', 'status' => 'disetujui', 'q' => $term])) }}"
+                   @class([$tab, 'inline-flex items-center gap-2', $on => $siap, $off => ! $siap])>
+                    <x-icon name="hand" class="size-4" /> Alat Siap Diambil
+                    <span @class(['rounded-md px-1.5 text-xs font-semibold', 'bg-white/20' => $siap, 'bg-admin-50 text-admin-600' => ! $siap])>{{ $stat['siapDiambil'] }}</span>
+                </a>
             </div>
             <form method="GET" action="{{ route('admin.verifikasi.index') }}" class="flex flex-wrap gap-2" role="search">
                 @if ($jenis) <input type="hidden" name="jenis" value="{{ $jenis }}"> @endif
@@ -96,10 +102,23 @@
                                 <p class="truncate text-slate-600" title="{{ $p->keperluan }}">{{ $p->keperluan }}</p>
                                 <x-kategori-badge :peminjaman="$p" class="mt-1" />
                             </td>
-                            <td class="px-5 py-3.5"><x-status-badge :status="$p->status" /></td>
+                            <td class="px-5 py-3.5">
+                                <x-status-badge :status="$p->status" />
+                                @if ($p->isOtomatis())
+                                    <span class="mt-1 block text-[10px] font-semibold text-slate-500" title="Disetujui Otomatis oleh Sistem">Otomatis oleh sistem</span>
+                                @endif
+                            </td>
                             <td class="px-5 py-3.5">
                                 <div class="flex items-center justify-end gap-2">
                                     <x-surat-izin :peminjaman="$p" />
+                                    @if ($p->isAlat() && $p->status === Peminjaman::STATUS_DISETUJUI)
+                                        <form method="POST" action="{{ route('admin.verifikasi.serahkan', $p) }}">
+                                            @csrf
+                                            <button type="submit" class="inline-flex items-center gap-1.5 rounded-md bg-admin-600 px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-white hover:bg-admin-700">
+                                                <x-icon name="hand" class="size-3.5" /> Serahkan Alat
+                                            </button>
+                                        </form>
+                                    @endif
                                     <a href="{{ route('admin.verifikasi.show', $p) }}"
                                        @class([
                                            'inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold',

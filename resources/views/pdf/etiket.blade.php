@@ -52,6 +52,8 @@
                     <div style="font-weight: bold; color: #047857;">{{ $p->status }}</div>
                     @if ($p->verifikator)
                         <div class="muted" style="margin-top: 6px; font-size: 9px;">oleh {{ $p->verifikator->nama }}<br>{{ $p->updated_at->translatedFormat('d M Y, H:i') }} WIB</div>
+                    @elseif ($p->isOtomatis())
+                        <div class="muted" style="margin-top: 6px; font-size: 9px;">Disetujui Otomatis oleh Sistem<br>{{ $p->created_at->translatedFormat('d M Y, H:i') }} WIB</div>
                     @endif
                 </div>
             </td>

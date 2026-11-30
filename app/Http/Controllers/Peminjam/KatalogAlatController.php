@@ -40,7 +40,7 @@ class KatalogAlatController extends Controller
             ->when($ketersediaan === 'tersedia', fn ($q) => $q->bisaDipinjam())
             ->when($ketersediaan === 'habis', fn ($q) => $q->tidakTersedia())
             // Alat yang bisa dipinjam tampil lebih dulu.
-            ->orderByRaw("CASE WHEN jumlah_stok > 0 AND kondisi <> 'Rusak' THEN 0 ELSE 1 END")
+            ->orderByRaw('CASE WHEN jumlah_stok > 0 THEN 0 ELSE 1 END')
             ->orderBy('nama_alat')
             ->paginate(8)
             ->withQueryString();

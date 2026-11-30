@@ -37,6 +37,20 @@ Nilai yang valid (persis, case-sensitive):
 - Ruangan + `kelas` dan semua peminjaman alat: tidak ada upload surat. File yang terlanjur terkirim diabaikan dan `surat_izin_path = null`.
 - Di UI, jangan tampilkan tautan surat jika `surat_izin_path` null; tampilkan keterangan "Tidak memerlukan surat".
 
+## Persetujuan Otomatis & Alur Pengajuan
+- Setelah formulir `/peminjaman/create` berhasil dikirim, redirect ke `/riwayat` dengan flash message sukses.
+- Hanya ruangan + `acara_lain` yang berstatus `Menunggu Verifikasi` dan diverifikasi admin. Aturan tunggal: `Peminjaman::disetujuiOtomatis()` = kebalikan `wajibSuratIzin()`.
+- Ruangan + `kelas`: cek anti-bentrok di dalam `DB::transaction()` + `lockForUpdate()`; jika kosong langsung `Disetujui` dengan `verified_by = null`.
+- Alat (`kelas` maupun `acara_lain`): kunci baris alat, cek `jumlah_stok >= jumlah_pinjam`, langsung kurangi stok baik dan simpan `Disetujui` dengan `verified_by = null`.
+- `Disetujui` + `verified_by = null` ditampilkan sebagai **"Disetujui Otomatis oleh Sistem"** (`Peminjaman::isOtomatis()` / `labelVerifikator()`) di E-Tiket, detail, laporan, dan Excel.
+- Alat `Disetujui` (termasuk otomatis) tetap tampil di `/admin/verifikasi` (tab **Alat Siap Diambil**) untuk aksi **Serahkan Alat** (`Disetujui` → `Dipinjam`).
+
+## Stok Alat per Kondisi
+- `alats.jumlah_stok` = stok kondisi **Baik** yang tersedia untuk dipinjam. `stok_perlu_kalibrasi` dan `stok_rusak` (integer >= 0, CHECK) tidak bisa dipinjam. Total unit = jumlah ketiganya.
+- `alats.kondisi` hanya ringkasan, dihitung otomatis saat model disimpan: `Baik` jika stok baik > 0, `Perlu Kalibrasi` jika hanya sisa unit kalibrasi, `Rusak` jika hanya unit rusak. Ubah stok lewat atribut + `save()`, bukan `increment()/decrement()`.
+- Ketersediaan & batas maksimal pinjam dihitung **murni dari `jumlah_stok`**. `jumlah_stok == 0` → badge `Habis / Tidak Tersedia`.
+- Pengembalian parsial: `jumlah_baik + jumlah_rusak + jumlah_hilang == jumlah_pinjam`. Baik → `jumlah_stok`, Rusak → `stok_rusak`, Hilang → tidak ke stok mana pun. Semua baik → `Dikembalikan`; ada rusak/hilang → `Bermasalah` + catatan wajib (rincian jumlah ditulis otomatis di catatan).
+
 ## Konsistensi Data
 - Validasi stok alat dan anti-bentrok jadwal ruangan wajib dijalankan di dalam `DB::transaction()` dengan `lockForUpdate()` pada baris yang dicek.
 

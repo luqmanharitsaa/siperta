@@ -6,7 +6,6 @@
 
 @php
     use App\Http\Controllers\Peminjam\KatalogAlatController;
-    use App\Models\Alat;
 
     $chip = 'rounded-full border px-4 py-2 text-sm font-medium transition';
     $baseQuery = array_filter(['q' => $term, 'ketersediaan' => $ketersediaan]);
@@ -73,11 +72,11 @@
                 @foreach ($alats as $a)
                     @php
                         $bisa = $a->bisaDipinjam();
-                        $kondisi = match ($a->kondisi) {
-                            Alat::KONDISI_BAIK => ['text-emerald-600', 'circle-check', 'Kondisi Baik'],
-                            Alat::KONDISI_PERLU_KALIBRASI => ['text-amber-600', 'triangle-alert', 'Perlu Kalibrasi'],
-                            default => ['text-red-600', 'circle-alert', 'Kondisi Rusak'],
-                        };
+                        // Ketersediaan murni dari stok kondisi Baik; unit rusak/kalibrasi hanya informasi.
+                        $kondisi = $bisa
+                            ? ['text-emerald-600', 'circle-check', 'Tersedia (kondisi baik)']
+                            : ['text-red-600', 'circle-alert', 'Tidak ada unit kondisi baik'];
+                        $nonaktif = $a->stok_perlu_kalibrasi + $a->stok_rusak;
                     @endphp
                     <article @class(['flex flex-col overflow-hidden rounded-xl border bg-white', 'border-slate-200' => $bisa, 'border-slate-200 opacity-90' => ! $bisa])>
                         <div class="relative flex h-36 items-center justify-center bg-slate-100 text-slate-300">
@@ -88,7 +87,7 @@
                             @endif
                             @unless ($bisa)
                                 <span class="absolute top-3 right-3 rounded-md bg-red-600 px-2.5 py-1 text-[11px] font-bold text-white shadow-sm">
-                                    {{ $a->jumlah_stok <= 0 ? 'Habis / Tidak Tersedia' : 'Rusak / Tidak Tersedia' }}
+                                    Habis / Tidak Tersedia
                                 </span>
                             @endunless
                         </div>
@@ -103,6 +102,9 @@
                                 <x-icon :name="$kondisi[1]" class="size-4" /> {{ $kondisi[2] }}
                                 @if ($a->status_kalibrasi) <span class="font-normal text-slate-500">· {{ $a->status_kalibrasi }}</span> @endif
                             </p>
+                            @if ($nonaktif > 0)
+                                <p class="mt-1 text-[11px] text-slate-400">+{{ $nonaktif }} unit sedang {{ $a->stok_rusak > 0 && $a->stok_perlu_kalibrasi > 0 ? 'rusak/kalibrasi' : ($a->stok_rusak > 0 ? 'rusak' : 'dikalibrasi') }} (tidak dapat dipinjam)</p>
+                            @endif
 
                             <div class="mt-auto pt-4">
                                 @if ($bisa)

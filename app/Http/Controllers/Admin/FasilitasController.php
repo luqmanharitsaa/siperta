@@ -60,11 +60,11 @@ class FasilitasController extends Controller
         ]);
     }
 
-    /** Kolom bersama untuk UNION: id, jenis, nama, lokasi, lantai, jumlah, status, foto. */
+    /** Kolom bersama untuk UNION: id, jenis, nama, lokasi, lantai, jumlah, kalibrasi, rusak, status, foto. */
     private function ruanganQuery(?string $pattern, ?string $gedung): Builder
     {
         return DB::table('ruangans')
-            ->selectRaw("id, 'ruangan' AS jenis, nama_ruang AS nama, gedung AS lokasi, lantai, kapasitas AS jumlah, status, foto")
+            ->selectRaw("id, 'ruangan' AS jenis, nama_ruang AS nama, gedung AS lokasi, lantai, kapasitas AS jumlah, NULL AS kalibrasi, NULL AS rusak, status, foto")
             ->when($gedung, fn ($q) => $q->where('gedung', $gedung))
             ->when($pattern, fn ($q) => $q->where(fn ($w) => $w
                 // whereLike(caseSensitive: false) = ILIKE di PostgreSQL.
@@ -76,7 +76,7 @@ class FasilitasController extends Controller
     private function alatQuery(?string $pattern): Builder
     {
         return DB::table('alats')
-            ->selectRaw("id, 'alat' AS jenis, nama_alat AS nama, kategori AS lokasi, NULL AS lantai, jumlah_stok AS jumlah, kondisi AS status, foto")
+            ->selectRaw("id, 'alat' AS jenis, nama_alat AS nama, kategori AS lokasi, NULL AS lantai, jumlah_stok AS jumlah, stok_perlu_kalibrasi AS kalibrasi, stok_rusak AS rusak, kondisi AS status, foto")
             ->when($pattern, fn ($q) => $q->where(fn ($w) => $w
                 ->whereLike('nama_alat', $pattern)
                 ->orWhereLike('kategori', $pattern)

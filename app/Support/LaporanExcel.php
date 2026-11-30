@@ -137,7 +137,7 @@ final class LaporanExcel
             $p->labelKategori(),
             $p->keperluan,
             $p->status,
-            $p->verifikator?->nama ?? '-',
+            $p->labelVerifikator(),
             $p->is_terlambat ? 'Ya' : 'Tidak',
             $p->alasan_penolakan ?? $p->catatan_pengembalian ?? '',
         ];

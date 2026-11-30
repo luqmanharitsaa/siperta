@@ -36,7 +36,7 @@ class PeminjamanController extends Controller
         return view('peminjam.peminjaman.create', [
             'jenis' => old('jenis', $jenis),
             'prefill' => $prefill,
-            'alats' => Alat::query()->orderBy('nama_alat')->get(['id', 'nama_alat', 'kategori', 'jumlah_stok', 'kondisi']),
+            'alats' => Alat::query()->orderBy('nama_alat')->get(['id', 'nama_alat', 'kategori', 'jumlah_stok', 'stok_perlu_kalibrasi', 'stok_rusak', 'kondisi']),
             'ruangans' => Ruangan::query()->orderBy('gedung')->orderBy('nama_ruang')->get(['id', 'nama_ruang', 'gedung', 'lantai', 'kapasitas', 'status']),
         ]);
     }
@@ -49,9 +49,19 @@ class PeminjamanController extends Controller
 
         try {
             $peminjaman = DB::transaction(function () use ($data, $user, &$path) {
-                $data['jenis'] === Peminjaman::JENIS_ALAT
-                    ? $this->kunciDanCekAlat($data)
-                    : $this->kunciDanCekRuangan($data);
+                $otomatis = Peminjaman::disetujuiOtomatis($data['jenis'], $data['kategori_kegiatan']);
+
+                // Alat: baris dikunci & stok baik dicek. Ruangan: baris dikunci & anti-bentrok dicek.
+                $alat = $data['jenis'] === Peminjaman::JENIS_ALAT ? $this->kunciDanCekAlat($data) : null;
+                if (! $alat) {
+                    $this->kunciDanCekRuangan($data);
+                }
+
+                // Auto-approve alat: stok baik langsung dikurangi di transaksi & kunci yang sama.
+                if ($alat && $otomatis) {
+                    $alat->jumlah_stok -= (int) $data['jumlah_pinjam'];
+                    $alat->save();
+                }
 
                 // Surat hanya disimpan untuk ruangan + acara_lain (aturan di Peminjaman::wajibSuratIzin).
                 // Kasus lain: file yang terlanjur terkirim diabaikan dan surat_izin_path = null.
@@ -75,7 +85,8 @@ class PeminjamanController extends Controller
                 ]);
                 $peminjaman->user_id = $user->id;
                 $peminjaman->kode_booking = Peminjaman::buatKodeBooking();
-                $peminjaman->status = Peminjaman::STATUS_MENUNGGU;
+                // Otomatis Disetujui tanpa verifikator (verified_by = null), kecuali ruangan acara lain.
+                $peminjaman->status = $otomatis ? Peminjaman::STATUS_DISETUJUI : Peminjaman::STATUS_MENUNGGU;
                 $peminjaman->save();
 
                 return $peminjaman;
@@ -89,12 +100,15 @@ class PeminjamanController extends Controller
             throw $e;
         }
 
-        return redirect()->route('dashboard')->with('success',
-            "Pengajuan berhasil dikirim dengan kode booking {$peminjaman->kode_booking}. Status: Menunggu Verifikasi admin.");
+        $pesan = $peminjaman->status === Peminjaman::STATUS_DISETUJUI
+            ? "Peminjaman {$peminjaman->kode_booking} langsung Disetujui Otomatis oleh Sistem. Silakan cetak E-Tiket PDF di bawah."
+            : "Pengajuan {$peminjaman->kode_booking} berhasil dikirim dan berstatus Menunggu Verifikasi admin.";
+
+        return redirect()->route('riwayat.index')->with('success', $pesan);
     }
 
-    /** Kunci baris alat, lalu pastikan stok masih cukup (stok bisa berubah sejak form dibuka). */
-    private function kunciDanCekAlat(array $data): void
+    /** Kunci baris alat, lalu pastikan stok baik masih cukup (stok bisa berubah sejak form dibuka). */
+    private function kunciDanCekAlat(array $data): Alat
     {
         $alat = Alat::whereKey($data['alat_id'])->lockForUpdate()->firstOrFail();
 
@@ -109,6 +123,8 @@ class PeminjamanController extends Controller
                 'jumlah_pinjam' => "Jumlah pinjam melebihi stok tersedia ({$alat->jumlah_stok} unit).",
             ]);
         }
+
+        return $alat;
     }
 
     /**

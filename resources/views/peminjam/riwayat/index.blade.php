@@ -91,6 +91,7 @@
                                 </td>
                                 <td class="px-5 py-4">
                                     <x-status-badge :status="$p->status" />
+                                    @if ($p->isOtomatis() && $p->status === Peminjaman::STATUS_DISETUJUI) <span class="mt-1 block text-[11px] font-medium text-emerald-700">Disetujui Otomatis oleh Sistem</span> @endif
                                     @if ($p->is_terlambat) <span class="mt-1 block text-[11px] font-semibold text-red-600">Terlambat dikembalikan</span> @endif
                                 </td>
                                 <td class="px-5 py-4">

@@ -3,7 +3,7 @@
     $langkah = [
         ['judul' => 'Pilih Fasilitas', 'isi' => 'Cari dan pilih ruangan atau peralatan yang dibutuhkan sesuai dengan kebutuhan akademik Anda.'],
         ['judul' => 'Isi Kategori & Surat Izin', 'isi' => 'Pilih kategori kegiatan. Khusus peminjaman ruangan untuk acara di luar kelas, unggah surat izin atau proposal (PDF, maks. 2 MB).'],
-        ['judul' => 'Tunggu Approval & Ambil Kunci/Alat', 'isi' => 'Tunggu konfirmasi dari admin, lalu ambil kunci ruangan atau peralatan di bagian laboratorium.'],
+        ['judul' => 'Persetujuan & Ambil Kunci/Alat', 'isi' => 'Alat dan ruangan untuk kelas langsung disetujui otomatis jika tersedia. Acara di luar kelas menunggu verifikasi admin. Tunjukkan E-Tiket saat mengambil kunci atau alat.'],
     ];
 @endphp
 <ol class="grid gap-6 md:grid-cols-3">

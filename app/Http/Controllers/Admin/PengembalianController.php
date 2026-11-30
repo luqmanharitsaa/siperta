@@ -8,6 +8,7 @@ use App\Models\Peminjaman;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -15,12 +16,6 @@ use Illuminate\View\View;
 /** UC-08: Pencatatan pengembalian alat. */
 class PengembalianController extends Controller
 {
-    public const KONDISI = [
-        'baik' => 'Baik',
-        'rusak' => 'Rusak',
-        'hilang' => 'Hilang',
-    ];
-
     public function index(Request $request): View
     {
         $term = trim($request->validate(['q' => ['nullable', 'string', 'max:100']])['q'] ?? '');
@@ -64,19 +59,47 @@ class PengembalianController extends Controller
         return view('admin.pengembalian.create', ['p' => $peminjaman->load(['user', 'alat'])]);
     }
 
+    /**
+     * Pengembalian parsial per unit: jumlah_baik + jumlah_rusak + jumlah_hilang wajib = jumlah_pinjam.
+     * Baik → kembali ke stok baik (jumlah_stok), Rusak → stok_rusak, Hilang → tidak ke stok mana pun.
+     */
     public function store(Request $request, Peminjaman $peminjaman): RedirectResponse
     {
         $request->merge(['catatan_pengembalian' => trim((string) $request->input('catatan_pengembalian')) ?: null]);
-        $data = $request->validate([
-            'kondisi' => ['required', Rule::in(array_keys(self::KONDISI))],
-            'catatan_pengembalian' => ['nullable', 'required_unless:kondisi,baik', 'string', 'min:5', 'max:1000'],
+        $bermasalah = (int) $request->input('jumlah_rusak') > 0 || (int) $request->input('jumlah_hilang') > 0;
+
+        $validator = Validator::make($request->all(), [
+            'jumlah_baik' => ['required', 'integer', 'min:0'],
+            'jumlah_rusak' => ['required', 'integer', 'min:0'],
+            'jumlah_hilang' => ['required', 'integer', 'min:0'],
+            'catatan_pengembalian' => [Rule::requiredIf($bermasalah), 'nullable', 'string', 'min:5', 'max:1000'],
         ], [
-            'kondisi.required' => 'Pilih kondisi alat saat dikembalikan.',
-            'kondisi.in' => 'Kondisi tidak valid.',
-            'catatan_pengembalian.required_unless' => 'Catatan wajib diisi jika alat rusak atau hilang.',
+            'jumlah_baik.required' => 'Jumlah unit baik wajib diisi (isi 0 jika tidak ada).',
+            'jumlah_rusak.required' => 'Jumlah unit rusak wajib diisi (isi 0 jika tidak ada).',
+            'jumlah_hilang.required' => 'Jumlah unit hilang wajib diisi (isi 0 jika tidak ada).',
+            'jumlah_baik.integer' => 'Jumlah unit baik harus bilangan bulat.',
+            'jumlah_rusak.integer' => 'Jumlah unit rusak harus bilangan bulat.',
+            'jumlah_hilang.integer' => 'Jumlah unit hilang harus bilangan bulat.',
+            'jumlah_baik.min' => 'Jumlah unit baik tidak boleh negatif.',
+            'jumlah_rusak.min' => 'Jumlah unit rusak tidak boleh negatif.',
+            'jumlah_hilang.min' => 'Jumlah unit hilang tidak boleh negatif.',
+            'catatan_pengembalian.required' => 'Catatan wajib diisi jika ada unit yang rusak atau hilang.',
             'catatan_pengembalian.min' => 'Catatan minimal 5 karakter.',
             'catatan_pengembalian.max' => 'Catatan maksimal 1.000 karakter.',
         ]);
+
+        $validator->after(function ($v) use ($peminjaman) {
+            if ($v->errors()->isNotEmpty()) {
+                return;
+            }
+            $d = $v->validated();
+            $total = (int) $d['jumlah_baik'] + (int) $d['jumlah_rusak'] + (int) $d['jumlah_hilang'];
+            if ($total !== (int) $peminjaman->jumlah_pinjam) {
+                $v->errors()->add('jumlah_baik', "Total unit (baik + rusak + hilang = {$total}) harus sama dengan jumlah dipinjam ({$peminjaman->jumlah_pinjam} unit).");
+            }
+        });
+
+        $data = $validator->validate();
 
         $p = DB::transaction(function () use ($peminjaman, $data) {
             $p = Peminjaman::whereKey($peminjaman->id)->lockForUpdate()->firstOrFail();
@@ -87,27 +110,36 @@ class PengembalianController extends Controller
                 ]);
             }
 
-            $alat = Alat::whereKey($p->alat_id)->lockForUpdate()->firstOrFail();
-            $baik = $data['kondisi'] === 'baik';
+            $baik = (int) $data['jumlah_baik'];
+            $rusak = (int) $data['jumlah_rusak'];
+            $hilang = (int) $data['jumlah_hilang'];
 
-            if ($baik) {
-                $alat->increment('jumlah_stok', $p->jumlah_pinjam);
-            }
+            // Baris alat dikunci; perubahan lewat save() agar ringkasan kondisi ikut sinkron.
+            $alat = Alat::whereKey($p->alat_id)->lockForUpdate()->firstOrFail();
+            $alat->jumlah_stok += $baik;
+            $alat->stok_rusak += $rusak;
+            $alat->save();
 
             $catatan = $data['catatan_pengembalian'] ?? null;
-            $p->status = $baik ? Peminjaman::STATUS_DIKEMBALIKAN : Peminjaman::STATUS_BERMASALAH;
-            $p->catatan_pengembalian = $baik ? $catatan : '['.self::KONDISI[$data['kondisi']].'] '.$catatan;
+            $masalah = $rusak > 0 || $hilang > 0;
+
+            $p->status = $masalah ? Peminjaman::STATUS_BERMASALAH : Peminjaman::STATUS_DIKEMBALIKAN;
+            $p->catatan_pengembalian = $masalah
+                ? "Baik: {$baik}, Rusak: {$rusak}, Hilang: {$hilang}. {$catatan}"
+                : $catatan;
             $p->waktu_kembali_aktual = now();
             // Terlambat jika dikembalikan setelah hari tanggal_kembali rencana berakhir.
             $p->is_terlambat = $p->tanggal_kembali !== null && today()->gt($p->tanggal_kembali);
             $p->save();
 
-            return $p;
+            return [$p, $baik, $rusak, $hilang];
         });
 
+        [$p, $baik, $rusak, $hilang] = $p;
+
         $pesan = $p->status === Peminjaman::STATUS_DIKEMBALIKAN
-            ? "Pengembalian {$p->kode_booking} dicatat. Stok alat bertambah {$p->jumlah_pinjam} unit."
-            : "Pengembalian {$p->kode_booking} dicatat sebagai Bermasalah. Stok alat tidak ditambahkan.";
+            ? "Pengembalian {$p->kode_booking} dicatat. {$baik} unit kembali ke stok baik."
+            : "Pengembalian {$p->kode_booking} dicatat sebagai Bermasalah: {$baik} baik (kembali ke stok), {$rusak} rusak (masuk stok rusak), {$hilang} hilang.";
 
         return redirect()->route('admin.pengembalian.index')
             ->with('success', $pesan.($p->is_terlambat ? ' Peminjaman ini terlambat dikembalikan.' : ''));

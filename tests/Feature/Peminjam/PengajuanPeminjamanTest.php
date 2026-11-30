@@ -111,13 +111,15 @@ class PengajuanPeminjamanTest extends TestCase
 
     public function test_submit_alat_success(): void
     {
-        $this->kirim($this->alatPayload(['user_id' => 999, 'status' => 'Disetujui']))
-            ->assertRedirect('/dashboard')
-            ->assertSessionHas('success', fn ($m) => str_contains($m, 'Menunggu Verifikasi'));
+        $this->kirim($this->alatPayload(['user_id' => 999, 'status' => 'Dipinjam', 'verified_by' => 1]))
+            ->assertRedirect('/riwayat')
+            ->assertSessionHas('success', fn ($m) => str_contains($m, 'Disetujui Otomatis oleh Sistem'));
 
         $p = Peminjaman::sole();
         $this->assertSame($this->peminjam->id, $p->user_id);               // tidak bisa dipalsukan
-        $this->assertSame(Peminjaman::STATUS_MENUNGGU, $p->status);        // tidak bisa dipalsukan
+        $this->assertSame(Peminjaman::STATUS_DISETUJUI, $p->status);      // alat: disetujui otomatis, bukan nilai dari form
+        $this->assertNull($p->verified_by);                               // tidak bisa dipalsukan
+        $this->assertSame(1, $this->osiloskop->fresh()->jumlah_stok);     // stok baik 3 - 2
         $this->assertSame('alat', $p->jenis);
         $this->assertSame(2, $p->jumlah_pinjam);
         $this->assertNull($p->ruangan_id);
@@ -137,6 +139,10 @@ class PengajuanPeminjamanTest extends TestCase
 
         $this->kirim($this->alatPayload(['jumlah_pinjam' => '3']))->assertSessionHasNoErrors();
         $this->assertSame(1, Peminjaman::count());
+        $this->assertSame(0, $this->osiloskop->fresh()->jumlah_stok);
+
+        // Stok baik habis setelah auto-approve: pengajuan berikutnya ditolak.
+        $this->kirim($this->alatPayload(['jumlah_pinjam' => '1']))->assertSessionHasErrors('alat_id');
     }
 
     public function test_alat_return_date_and_purpose_rules(): void
@@ -157,7 +163,8 @@ class PengajuanPeminjamanTest extends TestCase
     public function test_cannot_borrow_out_of_stock_or_broken_alat(): void
     {
         $habis = Alat::create(['nama_alat' => 'Function Generator', 'kategori' => 'Elektronika', 'jumlah_stok' => 0, 'kondisi' => 'Baik']);
-        $rusak = Alat::create(['nama_alat' => 'Solder', 'kategori' => 'Elektronika', 'jumlah_stok' => 4, 'kondisi' => 'Rusak']);
+        // Unit rusak / kalibrasi tidak bisa dipinjam; hanya stok baik yang dihitung.
+        $rusak = Alat::create(['nama_alat' => 'Solder', 'kategori' => 'Elektronika', 'jumlah_stok' => 0, 'stok_rusak' => 4, 'stok_perlu_kalibrasi' => 2]);
 
         $this->kirim($this->alatPayload(['alat_id' => $habis->id, 'jumlah_pinjam' => '1']))
             ->assertSessionHasErrors(['alat_id' => 'Alat Function Generator sedang habis atau tidak tersedia.']);
@@ -197,7 +204,8 @@ class PengajuanPeminjamanTest extends TestCase
 
     public function test_submit_ruangan_success(): void
     {
-        $this->kirim($this->ruanganPayload())->assertRedirect('/dashboard')->assertSessionHas('success');
+        $this->kirim($this->ruanganPayload())->assertRedirect('/riwayat')
+            ->assertSessionHas('success', fn ($m) => str_contains($m, 'Menunggu Verifikasi'));
 
         $p = Peminjaman::sole();
         $this->assertSame('ruangan', $p->jenis);
@@ -297,6 +305,7 @@ class PengajuanPeminjamanTest extends TestCase
 
     public function test_booking_codes_are_unique(): void
     {
+        $this->osiloskop->update(['jumlah_stok' => 10]);
         for ($i = 0; $i < 5; $i++) {
             $this->kirim($this->alatPayload(['jumlah_pinjam' => '1']))->assertSessionHasNoErrors();
         }

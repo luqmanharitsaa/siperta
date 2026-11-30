@@ -1,12 +1,9 @@
 {{-- Field form alat (UC-09). $alat: Alat baru atau existing. $kategoris: daftar kategori yang sudah ada. --}}
 @php
-    use App\Models\Alat;
-
     $input = 'block h-11 w-full rounded-lg border bg-white px-4 text-sm outline-none transition placeholder:text-slate-400 focus:ring-4';
     $ok = 'border-slate-200 focus:border-admin-600 focus:ring-admin-100';
     $bad = 'border-red-400 focus:border-red-500 focus:ring-red-100';
     $cls = fn (string $field) => $input.' '.($errors->has($field) ? $bad : $ok);
-    $kondisiLama = old('kondisi', $alat->kondisi ?? Alat::KONDISI_BAIK);
 @endphp
 
 <div class="grid gap-5 sm:grid-cols-2">
@@ -29,14 +26,26 @@
         @error('kategori') <p class="mt-1.5 text-xs text-red-600">{{ $message }}</p> @enderror
     </div>
 
-    <div>
-        <label for="jumlah_stok" class="mb-2 block text-[13px] font-medium">Jumlah Stok <span class="text-red-500">*</span></label>
-        <input id="jumlah_stok" name="jumlah_stok" type="number" required min="0" max="100000" step="1" inputmode="numeric"
-               value="{{ old('jumlah_stok', $alat->jumlah_stok) }}" placeholder="Unit" class="{{ $cls('jumlah_stok') }}">
-        <p class="mt-1.5 text-xs text-slate-500">Bilangan bulat, minimal 0.</p>
-        @error('jumlah_stok') <p class="mt-1.5 text-xs text-red-600">{{ $message }}</p> @enderror
-    </div>
-
+    {{-- Stok per kondisi. Hanya Stok Baik yang bisa dipinjam; kondisi ringkasan dihitung otomatis. --}}
+    <fieldset class="sm:col-span-2 rounded-lg border border-slate-200 p-4">
+        <legend class="px-1 text-[13px] font-medium">Jumlah Stok per Kondisi <span class="text-red-500">*</span></legend>
+        <div class="grid gap-4 sm:grid-cols-3">
+            @foreach ([
+                'jumlah_stok' => ['Stok Baik (Tersedia)', 'Bisa dipinjam', 'text-emerald-700'],
+                'stok_perlu_kalibrasi' => ['Stok Perlu Kalibrasi', 'Tidak bisa dipinjam', 'text-amber-700'],
+                'stok_rusak' => ['Stok Rusak', 'Tidak bisa dipinjam', 'text-red-600'],
+            ] as $field => [$label, $hint, $tone])
+                <div>
+                    <label for="{{ $field }}" class="mb-1.5 block text-[13px] font-semibold {{ $tone }}">{{ $label }}</label>
+                    <input id="{{ $field }}" name="{{ $field }}" type="number" required min="0" max="100000" step="1" inputmode="numeric"
+                           value="{{ old($field, $alat->{$field} ?? 0) }}" placeholder="0" class="{{ $cls($field) }}">
+                    <p class="mt-1 text-[11px] text-slate-500">{{ $hint }}</p>
+                    @error($field) <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
+                </div>
+            @endforeach
+        </div>
+        <p class="mt-3 text-xs text-slate-500">Bilangan bulat minimal 0. Total unit = baik + perlu kalibrasi + rusak. Kondisi ringkasan alat dihitung otomatis dari rincian ini.</p>
+    </fieldset>
     <div class="sm:col-span-2">
         <label for="spesifikasi" class="mb-2 block text-[13px] font-medium">Spesifikasi</label>
         <textarea id="spesifikasi" name="spesifikasi" rows="4" maxlength="5000" placeholder="Contoh: 4 kanal, 50 MHz, 1 GSa/s"
@@ -48,17 +57,7 @@
         @error('spesifikasi') <p class="mt-1.5 text-xs text-red-600">{{ $message }}</p> @enderror
     </div>
 
-    <div>
-        <label for="kondisi" class="mb-2 block text-[13px] font-medium">Kondisi <span class="text-red-500">*</span></label>
-        <select id="kondisi" name="kondisi" required class="{{ $cls('kondisi') }}">
-            @foreach (Alat::KONDISI as $kondisi)
-                <option value="{{ $kondisi }}" @selected($kondisiLama === $kondisi)>{{ $kondisi }}</option>
-            @endforeach
-        </select>
-        @error('kondisi') <p class="mt-1.5 text-xs text-red-600">{{ $message }}</p> @enderror
-    </div>
-
-    <div>
+    <div class="sm:col-span-2">
         <label for="status_kalibrasi" class="mb-2 block text-[13px] font-medium">Status Kalibrasi</label>
         <input id="status_kalibrasi" name="status_kalibrasi" type="text" maxlength="255" value="{{ old('status_kalibrasi', $alat->status_kalibrasi) }}"
                placeholder="Contoh: Terkalibrasi (Jan 2026)" class="{{ $cls('status_kalibrasi') }}">

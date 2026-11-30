@@ -123,7 +123,7 @@
                 <td>{{ $p->labelKategori() }}</td>
                 <td>{{ $p->keperluan }}</td>
                 <td>{{ $p->status }}@if ($p->is_terlambat)<div class="kecil" style="color:#dc2626;">Terlambat</div>@endif</td>
-                <td>{{ $p->verifikator?->nama ?? '-' }}@if ($p->alasan_penolakan || $p->catatan_pengembalian)<div class="kecil">{{ $p->alasan_penolakan ?? $p->catatan_pengembalian }}</div>@endif</td>
+                <td>{{ $p->labelVerifikator() }}@if ($p->alasan_penolakan || $p->catatan_pengembalian)<div class="kecil">{{ $p->alasan_penolakan ?? $p->catatan_pengembalian }}</div>@endif</td>
             </tr>
         @endforeach
     </tbody>

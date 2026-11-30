@@ -149,3 +149,17 @@ const kanvasGrafik = document.querySelectorAll('canvas[data-chart]');
 if (kanvasGrafik.length) {
     import('./grafik.js').then(({ renderGrafik }) => kanvasGrafik.forEach(renderGrafik));
 }
+// Form pengembalian parsial: tampilkan total baik + rusak + hilang dibanding jumlah dipinjam.
+document.querySelectorAll('form[data-pengembalian]').forEach((form) => {
+    const target = Number(form.dataset.total);
+    const info = form.querySelector('[data-total-info]');
+    const inputs = form.querySelectorAll('[data-jumlah]');
+    const sync = () => {
+        const total = [...inputs].reduce((sum, el) => sum + (Number(el.value) || 0), 0);
+        const pas = total === target;
+        info.textContent = pas ? `Total ${total} dari ${target} unit ✓` : `Total ${total} dari ${target} unit — harus sama dengan ${target}.`;
+        info.className = `mt-2 text-xs font-medium ${pas ? 'text-emerald-700' : 'text-red-600'}`;
+    };
+    inputs.forEach((el) => el.addEventListener('input', sync));
+    sync();
+});

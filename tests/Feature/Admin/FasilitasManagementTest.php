@@ -60,7 +60,7 @@ class FasilitasManagementTest extends TestCase
     {
         return array_merge([
             'nama_alat' => 'Multimeter Fluke', 'kategori' => 'Elektronika', 'spesifikasi' => 'True RMS',
-            'jumlah_stok' => '10', 'kondisi' => 'Baik', 'status_kalibrasi' => '',
+            'jumlah_stok' => '10', 'stok_perlu_kalibrasi' => '0', 'stok_rusak' => '0', 'status_kalibrasi' => '',
         ], $o);
     }
 
@@ -211,18 +211,75 @@ class FasilitasManagementTest extends TestCase
 
     public function test_alat_stock_validation_rejects_negative_text_and_decimal(): void
     {
-        foreach (['-1' => 'Jumlah stok tidak boleh negatif.',
-            'sepuluh' => 'Jumlah stok harus berupa bilangan bulat (tanpa huruf atau desimal).',
-            '1.5' => 'Jumlah stok harus berupa bilangan bulat (tanpa huruf atau desimal).',
-            '' => 'Jumlah stok wajib diisi.'] as $value => $msg) {
-            $this->actingAs($this->admin)->post('/admin/alat', $this->alatPayload(['jumlah_stok' => $value]))
-                ->assertSessionHasErrors(['jumlah_stok' => $msg]);
+        // UT-09: berlaku untuk ketiga kolom stok per kondisi.
+        foreach (['jumlah_stok' => 'Stok baik', 'stok_perlu_kalibrasi' => 'Stok perlu kalibrasi', 'stok_rusak' => 'Stok rusak'] as $field => $label) {
+            foreach (['-1' => "{$label} tidak boleh negatif.",
+                'sepuluh' => "{$label} harus berupa bilangan bulat (tanpa huruf atau desimal).",
+                '1.5' => "{$label} harus berupa bilangan bulat (tanpa huruf atau desimal)."] as $value => $msg) {
+                $this->actingAs($this->admin)->post('/admin/alat', $this->alatPayload([$field => $value]))
+                    ->assertSessionHasErrors([$field => $msg]);
+            }
         }
 
-        $this->actingAs($this->admin)->post('/admin/alat', $this->alatPayload(['kondisi' => 'Hilang']))
-            ->assertSessionHasErrors(['kondisi' => 'Kondisi hanya boleh Baik, Perlu Kalibrasi, atau Rusak.']);
+        $this->actingAs($this->admin)->post('/admin/alat', $this->alatPayload(['jumlah_stok' => '']))
+            ->assertSessionHasErrors(['jumlah_stok' => 'Stok baik wajib diisi.']);
 
         $this->assertSame(0, Alat::count());
+    }
+
+    public function test_create_alat_with_stock_per_condition_and_derived_kondisi(): void
+    {
+        $this->actingAs($this->admin)->post('/admin/alat', $this->alatPayload([
+            'jumlah_stok' => '2', 'stok_perlu_kalibrasi' => '0', 'stok_rusak' => '3',
+            'kondisi' => 'Rusak', // input kondisi manual diabaikan: kondisi dihitung otomatis
+        ]))->assertRedirect('/admin/fasilitas?tab=alat');
+
+        $a = Alat::sole();
+        $this->assertSame([2, 0, 3], [$a->jumlah_stok, $a->stok_perlu_kalibrasi, $a->stok_rusak]);
+        $this->assertSame(5, $a->totalUnit());
+        $this->assertSame('Baik', $a->kondisi);
+        $this->assertSame('2 Baik · 3 Rusak', $a->rincianStok());
+
+        $this->actingAs($this->admin)->get('/admin/fasilitas?tab=alat')->assertOk()
+            ->assertSee('5 unit')->assertSee('2 Baik · 3 Rusak');
+
+        // Stok kalibrasi/rusak kosong dianggap 0.
+        $this->actingAs($this->admin)->post('/admin/alat', $this->alatPayload(['nama_alat' => 'Solder', 'jumlah_stok' => '4', 'stok_perlu_kalibrasi' => '', 'stok_rusak' => '']))
+            ->assertSessionHasNoErrors();
+        $solder = Alat::where('nama_alat', 'Solder')->firstOrFail();
+        $this->assertSame([4, 0, 0], [$solder->jumlah_stok, $solder->stok_perlu_kalibrasi, $solder->stok_rusak]);
+    }
+
+    public function test_kondisi_summary_is_synced_even_without_model_events(): void
+    {
+        // Seeder memakai WithoutModelEvents: ringkasan kondisi harus tetap benar.
+        $alat = Alat::withoutEvents(fn () => Alat::create(['nama_alat' => 'Function Generator', 'kategori' => 'Elektronika', 'jumlah_stok' => 0, 'stok_rusak' => 2]));
+        $this->assertSame('Rusak', $alat->fresh()->kondisi);
+
+        Alat::withoutEvents(fn () => $alat->update(['stok_perlu_kalibrasi' => 1]));
+        $this->assertSame('Perlu Kalibrasi', $alat->fresh()->kondisi);
+
+        Alat::withoutEvents(fn () => $alat->update(['jumlah_stok' => 3]));
+        $this->assertSame('Baik', $alat->fresh()->kondisi);
+    }
+
+    public function test_seeder_contains_mixed_stock_tool(): void
+    {
+        $this->seed();
+
+        $multimeter = Alat::where('nama_alat', 'like', 'Multimeter%')->firstOrFail();
+        $this->assertSame([12, 0, 3], [$multimeter->jumlah_stok, $multimeter->stok_perlu_kalibrasi, $multimeter->stok_rusak]);
+        $this->assertSame('Baik', $multimeter->kondisi);
+        $this->assertSame('Rusak', Alat::where('nama_alat', 'like', 'Function Generator%')->value('kondisi'));
+        $this->assertSame('Baik', Alat::where('nama_alat', 'like', 'Jangka Sorong%')->value('kondisi'));
+    }
+
+    public function test_kondisi_summary_follows_stock_breakdown(): void
+    {
+        $this->assertSame('Baik', Alat::ringkasKondisi(1, 5, 5));
+        $this->assertSame('Perlu Kalibrasi', Alat::ringkasKondisi(0, 2, 5));
+        $this->assertSame('Rusak', Alat::ringkasKondisi(0, 0, 3));
+        $this->assertSame('Baik', Alat::ringkasKondisi(0, 0, 0));
     }
 
     public function test_update_alat(): void
@@ -230,11 +287,11 @@ class FasilitasManagementTest extends TestCase
         $a = $this->alat();
 
         $this->actingAs($this->admin)->put("/admin/alat/{$a->id}", $this->alatPayload([
-            'nama_alat' => 'Osiloskop Rigol', 'jumlah_stok' => '7', 'kondisi' => 'Perlu Kalibrasi', 'status_kalibrasi' => 'Jadwal Mar 2026',
+            'nama_alat' => 'Osiloskop Rigol', 'jumlah_stok' => '0', 'stok_perlu_kalibrasi' => '7', 'stok_rusak' => '1', 'status_kalibrasi' => 'Jadwal Mar 2026',
         ]))->assertRedirect('/admin/fasilitas?tab=alat')->assertSessionHas('success');
 
         $a->refresh();
-        $this->assertSame(7, $a->jumlah_stok);
+        $this->assertSame([0, 7, 1], [$a->jumlah_stok, $a->stok_perlu_kalibrasi, $a->stok_rusak]);
         $this->assertSame('Perlu Kalibrasi', $a->kondisi);
     }
 

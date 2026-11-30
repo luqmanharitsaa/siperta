@@ -50,7 +50,7 @@ class PeminjamanFactory extends Factory
             'ruangan_id' => null,
             'alat_id' => $alat?->id ?? Alat::create([
                 'nama_alat' => 'Alat '.fake()->unique()->bothify('??-###'),
-                'kategori' => 'Elektronika', 'jumlah_stok' => 5, 'kondisi' => Alat::KONDISI_BAIK,
+                'kategori' => 'Elektronika', 'jumlah_stok' => 5,
             ])->id,
             'jumlah_pinjam' => $jumlah,
             'tanggal_kembali' => today()->addDays(3)->toDateString(),

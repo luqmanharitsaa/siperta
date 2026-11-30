@@ -205,7 +205,7 @@
                                     <x-status-badge :status="$p->status" class="text-[11px]" />
                                     @if ($p->is_terlambat)<span class="mt-1 block text-[10px] font-semibold text-red-600">Terlambat</span>@endif
                                 </td>
-                                <td class="px-3 py-3 text-slate-600">{{ $p->verifikator?->nama ?? '-' }}</td>
+                                <td class="px-3 py-3 text-slate-600">{{ $p->labelVerifikator() }}</td>
                             </tr>
                         @endforeach
                     </tbody>

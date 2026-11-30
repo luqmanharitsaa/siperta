@@ -7,6 +7,7 @@ use App\Models\Peminjaman;
 use App\Models\Ruangan;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Routing\Route as RouteDefinition;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
@@ -146,22 +147,36 @@ class KeamananAksesTest extends TestCase
 
     public function test_submission_cannot_spoof_owner_status_or_verifier(): void
     {
-        $alat = Alat::where('nama_alat', 'Alat Audit')->first();
-
-        $this->actingAs($this->peminjamA)->post('/peminjaman', [
-            'jenis' => 'alat', 'alat_id' => $alat->id, 'jumlah_pinjam' => '1',
-            'tanggal_pinjam' => today()->addDay()->toDateString(), 'tanggal_kembali' => today()->addDay()->toDateString(),
-            'kategori_kegiatan' => 'kelas', 'keperluan' => 'Uji pemalsuan data',
+        $ruangan = Ruangan::where('nama_ruang', 'Lab Audit')->first();
+        $palsu = [
             'user_id' => $this->peminjamB->id, 'status' => 'Disetujui', 'verified_by' => $this->admin->id,
             'kode_booking' => 'SPR-PALSU-0001', 'surat_izin_path' => 'surat_izin/milik-b.pdf',
-        ])->assertSessionHasNoErrors();
+        ];
+
+        // Ruangan acara lain wajib diverifikasi admin: status "Disetujui" dari form harus diabaikan.
+        $this->actingAs($this->peminjamA)->post('/peminjaman', [
+            'jenis' => 'ruangan', 'ruangan_id' => $ruangan->id, 'tanggal_pinjam' => today()->addDays(5)->toDateString(),
+            'jam_mulai' => '13:00', 'jam_selesai' => '15:00', 'kategori_kegiatan' => 'acara_lain', 'keperluan' => 'Uji pemalsuan data',
+            'surat_izin' => UploadedFile::fake()->create('surat.pdf', 100, 'application/pdf'),
+        ] + $palsu)->assertRedirect('/riwayat')->assertSessionHasNoErrors();
 
         $p = Peminjaman::where('keperluan', 'Uji pemalsuan data')->sole();
         $this->assertSame($this->peminjamA->id, $p->user_id);
         $this->assertSame(Peminjaman::STATUS_MENUNGGU, $p->status);
         $this->assertNull($p->verified_by);
-        $this->assertNull($p->surat_izin_path);
+        $this->assertNotSame('surat_izin/milik-b.pdf', $p->surat_izin_path);
         $this->assertNotSame('SPR-PALSU-0001', $p->kode_booking);
+
+        // Alat (disetujui otomatis): verified_by tetap null & surat tetap null walau dipalsukan.
+        $alat = Alat::where('nama_alat', 'Alat Audit')->first();
+        $this->actingAs($this->peminjamA)->post('/peminjaman', [
+            'jenis' => 'alat', 'alat_id' => $alat->id, 'jumlah_pinjam' => '1',
+            'tanggal_pinjam' => today()->addDay()->toDateString(), 'tanggal_kembali' => today()->addDay()->toDateString(),
+            'kategori_kegiatan' => 'kelas', 'keperluan' => 'Uji pemalsuan alat', 'status' => 'Dipinjam',
+        ] + $palsu)->assertSessionHasNoErrors();
+
+        $a = Peminjaman::where('keperluan', 'Uji pemalsuan alat')->sole();
+        $this->assertSame([$this->peminjamA->id, Peminjaman::STATUS_DISETUJUI, null, null], [$a->user_id, $a->status, $a->verified_by, $a->surat_izin_path]);
     }
 
     public function test_uploaded_permits_are_never_publicly_reachable(): void
