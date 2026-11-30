@@ -1,8 +1,10 @@
 <?php
 
 use App\Http\Controllers\Admin\AlatController;
+use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\FasilitasController;
 use App\Http\Controllers\Admin\KalenderController;
+use App\Http\Controllers\Admin\LaporanController;
 use App\Http\Controllers\Admin\PengembalianController;
 use App\Http\Controllers\Admin\RuanganController;
 use App\Http\Controllers\Admin\UserController;
@@ -54,7 +56,7 @@ Route::middleware('auth')->group(function () {
         ->prefix('admin')
         ->name('admin.')
         ->group(function () {
-            Route::view('/dashboard', 'admin.dashboard')->name('dashboard');
+            Route::get('/dashboard', AdminDashboardController::class)->name('dashboard');
 
             // UC-09 & UC-10 Manajemen Ruangan & Alat
             Route::get('/fasilitas', [FasilitasController::class, 'index'])->name('fasilitas.index');
@@ -79,6 +81,11 @@ Route::middleware('auth')->group(function () {
 
             // Jadwal & kalender penggunaan
             Route::get('/kalender', [KalenderController::class, 'index'])->name('kalender.index');
+
+            // UC-11 Laporan & Rekapitulasi
+            Route::get('/laporan', [LaporanController::class, 'index'])->name('laporan.index');
+            Route::get('/laporan/pdf', [LaporanController::class, 'pdf'])->middleware('throttle:20,1')->name('laporan.pdf');
+            Route::get('/laporan/excel', [LaporanController::class, 'excel'])->middleware('throttle:20,1')->name('laporan.excel');
 
             // UC-12 Kelola Pengguna & Hak Akses
             Route::resource('users', UserController::class)->except('show');

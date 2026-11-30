@@ -155,7 +155,7 @@
                                 <x-icon name="pencil" class="size-3.5" /> Edit
                             </a>
                             @if ($jadwalUrl)
-                                <a href="{{ $jadwalUrl }}" class="inline-flex flex-[2] items-center justify-center gap-2 rounded-lg bg-admin-50 py-2 text-xs font-semibold text-admin-600 hover:bg-admin-100">
+                                <a href="{{ $jadwalUrl }}?jenis={{ $item->jenis }}" title="Lihat jadwal {{ $isRuangan ? 'ruangan' : 'alat' }} di kalender" class="inline-flex flex-[2] items-center justify-center gap-2 rounded-lg bg-admin-50 py-2 text-xs font-semibold text-admin-600 hover:bg-admin-100">
                                     <x-icon name="calendar-days" class="size-3.5" /> Atur Jadwal
                                 </a>
                             @else

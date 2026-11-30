@@ -178,6 +178,14 @@ class Peminjaman extends Model
             : ($this->ruangan?->nama_ruang ?? 'Ruangan dihapus');
     }
 
+    /** Nama fasilitas tanpa jumlah (untuk pengelompokan statistik). */
+    public function namaFasilitasSingkat(): string
+    {
+        return $this->isAlat()
+            ? ($this->alat?->nama_alat ?? 'Alat dihapus')
+            : ($this->ruangan?->nama_ruang ?? 'Ruangan dihapus');
+    }
+
     public function lokasiFasilitas(): string
     {
         return $this->isAlat()

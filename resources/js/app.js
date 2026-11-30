@@ -144,3 +144,8 @@ if (kategoriSelect && suratWrapper) {
     kategoriSelect.addEventListener('change', syncSurat);
     syncSurat();
 }
+// Grafik dashboard: Chart.js hanya diunduh jika halaman punya <canvas data-chart>.
+const kanvasGrafik = document.querySelectorAll('canvas[data-chart]');
+if (kanvasGrafik.length) {
+    import('./grafik.js').then(({ renderGrafik }) => kanvasGrafik.forEach(renderGrafik));
+}
