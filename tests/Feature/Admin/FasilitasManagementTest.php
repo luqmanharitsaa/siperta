@@ -257,6 +257,33 @@ class FasilitasManagementTest extends TestCase
         $this->assertModelExists($a);
     }
 
+    public function test_cannot_delete_alat_with_pending_request_or_loan_history(): void
+    {
+        $menunggu = $this->alat(['nama_alat' => 'Alat Menunggu']);
+        $this->pinjam(['jenis' => 'alat', 'alat_id' => $menunggu->id, 'jumlah_pinjam' => 1], Peminjaman::STATUS_MENUNGGU);
+
+        $this->actingAs($this->admin)->from('/admin/fasilitas')->delete("/admin/alat/{$menunggu->id}")
+            ->assertSessionHas('error', fn ($m) => str_contains($m, 'menunggu verifikasi atau sudah disetujui'));
+        $this->assertModelExists($menunggu);
+
+        $riwayat = $this->alat(['nama_alat' => 'Alat Riwayat']);
+        $this->pinjam(['jenis' => 'alat', 'alat_id' => $riwayat->id, 'jumlah_pinjam' => 1], Peminjaman::STATUS_DIKEMBALIKAN);
+
+        $this->actingAs($this->admin)->from('/admin/fasilitas')->delete("/admin/alat/{$riwayat->id}")
+            ->assertSessionHas('error', fn ($m) => str_contains($m, 'riwayat peminjaman'));
+        $this->assertModelExists($riwayat);
+    }
+
+    public function test_cannot_delete_ruangan_with_pending_request(): void
+    {
+        $r = $this->ruangan(['nama_ruang' => 'Ruang Menunggu']);
+        $this->pinjam(['jenis' => 'ruangan', 'ruangan_id' => $r->id], Peminjaman::STATUS_MENUNGGU);
+
+        $this->actingAs($this->admin)->from('/admin/fasilitas')->delete("/admin/ruangan/{$r->id}")
+            ->assertSessionHas('error', fn ($m) => str_contains($m, 'peminjaman aktif'));
+        $this->assertModelExists($r);
+    }
+
     public function test_form_pages_render(): void
     {
         $r = $this->ruangan();

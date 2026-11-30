@@ -49,6 +49,36 @@ class AuthTest extends TestCase
         $this->assertGuest();
     }
 
+    /** UT-01: kredensial tidak valid untuk admin, NIM tidak terdaftar, dan field kosong. */
+    public function test_invalid_admin_password_unknown_nim_and_empty_fields_are_rejected(): void
+    {
+        User::factory()->admin()->create(['nim_nip' => '198501012010']);
+
+        $this->from('/login')->post('/login', ['nim_nip' => '198501012010', 'password' => 'PASSWORD'])
+            ->assertRedirect('/login')
+            ->assertSessionHasErrors(['nim_nip' => 'NIM/NIP atau password yang Anda masukkan salah.']);
+
+        $this->from('/login')->post('/login', ['nim_nip' => '9999999999', 'password' => 'password'])
+            ->assertSessionHasErrors(['nim_nip' => 'NIM/NIP atau password yang Anda masukkan salah.']);
+
+        $this->from('/login')->post('/login', ['nim_nip' => '', 'password' => ''])
+            ->assertSessionHasErrors(['nim_nip' => 'NIM/NIP wajib diisi.', 'password' => 'Password wajib diisi.']);
+
+        $this->assertGuest();
+    }
+
+    /** UT-01: login berbasis nim_nip, bukan email; NIM dengan spasi di tepi tetap dikenali. */
+    public function test_login_uses_nim_nip_not_email(): void
+    {
+        $user = User::factory()->create(['nim_nip' => '1519625067', 'email' => 'mhs@unj.ac.id']);
+
+        $this->post('/login', ['nim_nip' => 'mhs@unj.ac.id', 'password' => 'password'])->assertSessionHasErrors('nim_nip');
+        $this->assertGuest();
+
+        $this->post('/login', ['nim_nip' => '  1519625067 ', 'password' => 'password'])->assertRedirect('/dashboard');
+        $this->assertAuthenticatedAs($user);
+    }
+
     public function test_login_is_throttled_after_five_failures(): void
     {
         User::factory()->create(['nim_nip' => '1519625067']);
