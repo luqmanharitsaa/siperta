@@ -28,3 +28,6 @@ Thumbs.db
 
 # Kiro MCP config (berisi API key/token)
 /.kiro/settings/mcp.json
+
+# Render PNG Figma sementara (referensi lokal)
+/docs/figma/
