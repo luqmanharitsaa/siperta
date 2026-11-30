@@ -26,6 +26,12 @@ class Alat extends Model
         ];
     }
 
+    /** Kode tampilan, contoh ALT-001. */
+    public static function kodeDari(int $id): string
+    {
+        return sprintf('ALT-%03d', $id);
+    }
+
     /** @return HasMany<Peminjaman, $this> */
     public function peminjamans(): HasMany
     {

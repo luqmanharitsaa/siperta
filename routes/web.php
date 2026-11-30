@@ -1,5 +1,8 @@
 <?php
 
+use App\Http\Controllers\Admin\AlatController;
+use App\Http\Controllers\Admin\FasilitasController;
+use App\Http\Controllers\Admin\RuanganController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Peminjam\DashboardController;
@@ -26,6 +29,15 @@ Route::middleware('auth')->group(function () {
         ->name('admin.')
         ->group(function () {
             Route::view('/dashboard', 'admin.dashboard')->name('dashboard');
+
+            // UC-09 & UC-10 Manajemen Ruangan & Alat
+            Route::get('/fasilitas', [FasilitasController::class, 'index'])->name('fasilitas.index');
+            Route::resource('ruangan', RuanganController::class)
+                ->except(['index', 'show'])
+                ->parameters(['ruangan' => 'ruangan']);
+            Route::resource('alat', AlatController::class)
+                ->except(['index', 'show'])
+                ->parameters(['alat' => 'alat']);
 
             // UC-12 Kelola Pengguna & Hak Akses
             Route::resource('users', UserController::class)->except('show');

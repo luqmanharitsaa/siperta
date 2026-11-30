@@ -14,6 +14,15 @@ return [
         'alamat' => 'Jl. Rawamangun Muka Raya No.1, RT.11/RW.14, Rawamangun, Kec. Pulo Gadung, Jakarta Timur, Daerah Khusus Ibukota Jakarta 13220',
     ],
 
+    /*
+    | Daftar gedung yang valid untuk ruangan. Dipakai di validasi form dan tab filter
+    | Manajemen Ruangan & Alat. Tambahkan gedung baru di sini bila diperlukan.
+    */
+    'gedung' => [
+        'Gedung DSFD',
+        'Gedung L',
+    ],
+
     'tautan' => [
         'website' => env('SIPERTA_URL_WEBSITE', 'https://ft.unj.ac.id'),
         'instagram' => env('SIPERTA_URL_INSTAGRAM'),

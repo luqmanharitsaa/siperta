@@ -152,8 +152,8 @@
         </div>
 
         @if ($users->hasPages())
-            <div class="border-t border-slate-100 px-5 py-3">
-                {{ $users->onEachSide(1)->links() }}
+            <div class="flex justify-end border-t border-slate-100 px-5 py-3">
+                {{ $users->onEachSide(1)->links('partials.pagination') }}
             </div>
         @endif
     </div>

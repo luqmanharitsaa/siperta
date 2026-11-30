@@ -38,6 +38,13 @@ class Peminjaman extends Model
 
     public const STATUS_BERMASALAH = 'Bermasalah';
 
+    /** Status yang masih "mengikat" fasilitas (belum selesai / belum ditolak). */
+    public const STATUS_AKTIF = [
+        self::STATUS_MENUNGGU,
+        self::STATUS_DISETUJUI,
+        self::STATUS_DIPINJAM,
+    ];
+
     public const STATUSES = [
         self::STATUS_MENUNGGU,
         self::STATUS_DISETUJUI,

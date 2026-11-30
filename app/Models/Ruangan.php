@@ -25,6 +25,12 @@ class Ruangan extends Model
         ];
     }
 
+    /** Kode tampilan, contoh RNG-001. */
+    public static function kodeDari(int $id): string
+    {
+        return sprintf('RNG-%03d', $id);
+    }
+
     /** @return HasMany<Peminjaman, $this> */
     public function peminjamans(): HasMany
     {

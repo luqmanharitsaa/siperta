@@ -155,6 +155,12 @@
                 <x-icon name="circle-alert" class="mt-0.5 size-4 shrink-0" /> <span>{{ session('error') }}</span>
             </div>
         @endif
+        @if ($errors->any())
+            <div class="mb-6 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
+                <x-icon name="circle-alert" class="mt-0.5 size-4 shrink-0" />
+                <span>Data belum tersimpan. Periksa kembali {{ $errors->count() }} isian yang ditandai merah.</span>
+            </div>
+        @endif
 
         @yield('content')
     </main>
