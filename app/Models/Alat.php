@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -24,6 +25,22 @@ class Alat extends Model
         return [
             'jumlah_stok' => 'integer',
         ];
+    }
+
+    /** Alat bisa dipinjam jika stoknya > 0 dan kondisinya tidak Rusak. */
+    public function bisaDipinjam(): bool
+    {
+        return $this->jumlah_stok > 0 && $this->kondisi !== self::KONDISI_RUSAK;
+    }
+
+    public function scopeBisaDipinjam(Builder $query): void
+    {
+        $query->where('jumlah_stok', '>', 0)->where('kondisi', '!=', self::KONDISI_RUSAK);
+    }
+
+    public function scopeTidakTersedia(Builder $query): void
+    {
+        $query->where(fn ($q) => $q->where('jumlah_stok', '<=', 0)->orWhere('kondisi', self::KONDISI_RUSAK));
     }
 
     /** Kode tampilan, contoh ALT-001. */

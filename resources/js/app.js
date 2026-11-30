@@ -72,3 +72,56 @@ document.addEventListener('click', (event) => {
         event.target.close();
     }
 });
+
+// Formulir peminjaman alat: batas maksimal jumlah_pinjam mengikuti stok alat terpilih.
+// Validasi final tetap di server; ini hanya bantuan agar user tahu batasnya.
+const stokSource = document.querySelector('[data-stok-source]');
+const stokTarget = document.querySelector('[data-stok-target]');
+const stokHint = document.querySelector('[data-stok-hint]');
+const syncStok = () => {
+    const option = stokSource?.selectedOptions[0];
+    const stok = Number(option?.dataset.stok ?? 0);
+    if (!stokTarget || !stok) return;
+    stokTarget.max = String(stok);
+    if (stokHint) stokHint.textContent = `Minimal 1 unit, maksimal ${stok} unit (stok tersedia).`;
+};
+stokSource?.addEventListener('change', syncStok);
+syncStok();
+
+// Dropzone surat izin: tampilkan nama file, cek tipe & ukuran di browser, dan dukung drag & drop.
+document.querySelectorAll('[data-dropzone]').forEach((zone) => {
+    const input = zone.querySelector('input[type="file"]');
+    const label = zone.querySelector('[data-dropzone-label]');
+    const error = zone.parentElement.querySelector('[data-dropzone-error]');
+    const defaultText = label.textContent;
+    const maxKb = Number(input.dataset.maxKb || 2048);
+
+    const check = () => {
+        const file = input.files[0];
+        let message = '';
+        if (file && !/\.pdf$/i.test(file.name)) message = 'File harus berformat PDF (.pdf).';
+        else if (file && file.size > maxKb * 1024) message = `Ukuran file ${(file.size / 1048576).toFixed(2)} MB melebihi batas 2 MB.`;
+
+        if (message) input.value = '';
+        label.textContent = input.files[0] ? `${input.files[0].name} (${(input.files[0].size / 1024).toFixed(0)} KB)` : defaultText;
+        if (error) {
+            error.textContent = message;
+            error.classList.toggle('hidden', !message);
+        }
+    };
+
+    input.addEventListener('change', check);
+    ['dragenter', 'dragover'].forEach((type) => zone.addEventListener(type, (e) => {
+        e.preventDefault();
+        zone.classList.add('border-brand-500');
+    }));
+    ['dragleave', 'drop'].forEach((type) => zone.addEventListener(type, () => zone.classList.remove('border-brand-500')));
+    zone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        if (!e.dataTransfer?.files.length) return;
+        const transfer = new DataTransfer();
+        transfer.items.add(e.dataTransfer.files[0]);
+        input.files = transfer.files;
+        check();
+    });
+});

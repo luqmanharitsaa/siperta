@@ -6,6 +6,9 @@ use App\Http\Controllers\Admin\RuanganController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Peminjam\DashboardController;
+use App\Http\Controllers\Peminjam\KatalogAlatController;
+use App\Http\Controllers\Peminjam\KatalogRuanganController;
+use App\Http\Controllers\Peminjam\PeminjamanController;
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
 
@@ -22,6 +25,17 @@ Route::middleware('auth')->group(function () {
     Route::middleware('role:'.User::ROLE_PEMINJAM)->group(function () {
         Route::get('/dashboard', DashboardController::class)->name('dashboard');
         Route::view('/panduan', 'peminjam.panduan')->name('panduan');
+
+        // UC-03 Daftar Ruangan & UC-02 Katalog Alat
+        Route::get('/ruangan', [KatalogRuanganController::class, 'index'])->name('katalog.ruangan');
+        Route::get('/ruangan/{ruangan}', [KatalogRuanganController::class, 'show'])->name('katalog.ruangan.show');
+        Route::get('/alat', [KatalogAlatController::class, 'index'])->name('katalog.alat');
+
+        // UC-04 & UC-05 Formulir pengajuan
+        Route::get('/peminjaman/create', [PeminjamanController::class, 'create'])->name('peminjaman.create');
+        Route::post('/peminjaman', [PeminjamanController::class, 'store'])
+            ->middleware('throttle:10,1')
+            ->name('peminjaman.store');
     });
 
     Route::middleware('role:'.User::ROLE_ADMIN)

@@ -45,6 +45,15 @@ class Peminjaman extends Model
         self::STATUS_DIPINJAM,
     ];
 
+    /**
+     * Status yang benar-benar menempati slot ruangan (dipakai untuk status Dipakai
+     * dan anti-bentrok). Pengajuan yang masih menunggu verifikasi belum mengunci slot.
+     */
+    public const STATUS_MENEMPATI = [
+        self::STATUS_DISETUJUI,
+        self::STATUS_DIPINJAM,
+    ];
+
     public const STATUSES = [
         self::STATUS_MENUNGGU,
         self::STATUS_DISETUJUI,
@@ -98,5 +107,47 @@ class Peminjaman extends Model
     public function scopeMilik(Builder $query, User $user): void
     {
         $query->where('user_id', $user->id);
+    }
+
+    /**
+     * Peminjaman ruangan yang menempati slot dan beririsan dengan rentang waktu tertentu.
+     * Dua rentang [a,b) dan [c,d) beririsan jika a < d dan c < b. Jam yang bersentuhan
+     * (selesai 10:00, mulai 10:00) tidak dianggap bentrok.
+     *
+     * @param  string  $jamMulai  format H:i:s
+     * @param  string  $jamSelesai  format H:i:s
+     */
+    public function scopeBentrokDengan(Builder $query, string $tanggal, string $jamMulai, string $jamSelesai): void
+    {
+        $query->where('jenis', self::JENIS_RUANGAN)
+            ->whereIn('status', self::STATUS_MENEMPATI)
+            ->whereDate('tanggal_pinjam', $tanggal)
+            ->where('jam_mulai', '<', $jamSelesai)
+            ->where('jam_selesai', '>', $jamMulai);
+    }
+
+    /** Ubah "08:00" / "08:00:00" menjadi "08:00:00" agar perbandingan konsisten di semua database. */
+    public static function normalisasiJam(string $jam): string
+    {
+        return strlen($jam) === 5 ? "{$jam}:00" : $jam;
+    }
+
+    /**
+     * Kode booking unik, format SPR-YYYYMMDD-XXXX (XXXX = 4 karakter huruf/angka acak).
+     * Unique index pada kolom kode_booking tetap menjadi pengaman terakhir.
+     */
+    public static function buatKodeBooking(): string
+    {
+        $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // tanpa 0/O/1/I agar mudah dibaca
+
+        do {
+            $acak = '';
+            for ($i = 0; $i < 4; $i++) {
+                $acak .= $alphabet[random_int(0, strlen($alphabet) - 1)];
+            }
+            $kode = 'SPR-'.now()->format('Ymd').'-'.$acak;
+        } while (static::where('kode_booking', $kode)->exists());
+
+        return $kode;
     }
 }

@@ -1,6 +1,7 @@
-{{-- Paginasi Admin Portal (Figma 2003:9640). Pakai: $paginator->links('partials.pagination') --}}
+{{-- Paginasi (Figma 2003:9640). Pakai: $paginator->links('partials.pagination') atau ->links('partials.pagination', ['accent' => 'brand']) --}}
 @if ($paginator->hasPages())
     @php
+        $active = ($accent ?? 'admin') === 'brand' ? 'border-brand-500 bg-brand-500' : 'border-admin-600 bg-admin-600';
         $box = 'flex size-8 items-center justify-center rounded-lg border text-[13px] font-medium';
     @endphp
     <nav class="flex items-center gap-2" role="navigation" aria-label="Navigasi halaman">
@@ -18,7 +19,7 @@
             @if (is_array($element))
                 @foreach ($element as $page => $url)
                     @if ($page == $paginator->currentPage())
-                        <span class="{{ $box }} border-admin-600 bg-admin-600 text-white" aria-current="page">{{ $page }}</span>
+                        <span class="{{ $box }} {{ $active }} text-white" aria-current="page">{{ $page }}</span>
                     @else
                         <a href="{{ $url }}" class="{{ $box }} border-slate-200 bg-white text-slate-600 hover:bg-slate-50" aria-label="Halaman {{ $page }}">{{ $page }}</a>
                     @endif
